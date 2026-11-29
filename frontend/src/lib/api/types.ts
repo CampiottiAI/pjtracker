@@ -314,6 +314,7 @@ export type CasaSplitPayload = {
 	reimbursements: number[];
 	cc_reserved_amount: number;
 	cc_reserved_person_id: string | null;
+	assigned_per_person: number[];
 	primary_person_id: string;
 	primary_share_brl: number;
 	primary_pay_now_brl: number;

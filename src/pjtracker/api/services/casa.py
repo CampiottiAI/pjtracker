@@ -8,6 +8,7 @@ from pjtracker.casa.storage import (
     ExpenseItem,
     FixedBill,
     Person,
+    assigned_brl_per_person,
     compute_amounts_from_inputs,
     get_month,
     load_fixed_bills,
@@ -75,6 +76,12 @@ def build_split_payload(
         "reimbursements": split["reimbursements"],
         "cc_reserved_amount": split["cc_reserved_amount"],
         "cc_reserved_person_id": cc_reserved_person_id,
+        "assigned_per_person": assigned_brl_per_person(
+            person_ids,
+            amounts,
+            other_expenses,
+            split["nubank_per_person"],
+        ),
         "primary_person_id": PRIMARY_PERSON_ID,
         "primary_share_brl": primary_assigned_brl(
             person_ids,

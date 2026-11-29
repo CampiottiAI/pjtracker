@@ -162,3 +162,14 @@ def test_casa_workspace_unsaved(client: TestClient):
     body = r.json()
     assert body["saved"] is False
     assert len(body["fixed_bills"]) == 1
+
+
+def test_casa_workspace_has_assigned_per_person(client: TestClient):
+    with temporary_casa_paths():
+        casa_storage.save_fixed_bills(
+            [{"name": "Internet", "value": 150.0, "paid_by": "rael"}]
+        )
+        r = client.get("/api/v1/casa/workspace", params={"fiscal_mes": "2026-09"})
+    assert r.status_code == 200
+    split = r.json()["split"]
+    assert len(split["assigned_per_person"]) == len(split["person_ids"])

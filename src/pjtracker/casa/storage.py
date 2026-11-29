@@ -435,29 +435,42 @@ def primary_person_share(total: float, pcts: list[float], people: list[Person]) 
     return round(total * pcts[ix], 2)
 
 
+def assigned_brl_per_person(
+    person_ids: list[str],
+    amounts: list[float],
+    other_expenses: list[ExpenseItem],
+    nubank_per_person: list[float],
+) -> list[float]:
+    """Cash assigned to each person: what they paid + card still due.
+
+    Includes personal (non-split) extras. Does not subtract reimbursements
+    others owe them — those bills already left their pocket.
+    """
+    result: list[float] = []
+    for ix, pid in enumerate(person_ids):
+        paid = float(amounts[ix]) if ix < len(amounts) else 0.0
+        personal = sum(
+            float(e["amount"])
+            for e in other_expenses
+            if e.get("paid_by") == pid and not expense_counts_in_split(e)
+        )
+        card = float(nubank_per_person[ix]) if ix < len(nubank_per_person) else 0.0
+        result.append(round(paid + personal + max(0.0, card), 2))
+    return result
+
+
 def primary_assigned_brl(
     person_ids: list[str],
     amounts: list[float],
     other_expenses: list[ExpenseItem],
     nubank_per_person: list[float],
 ) -> float:
-    """Cash assigned to the primary person: what they paid + card still due.
-
-    Includes personal (non-split) extras. Does not subtract reimbursements
-    others owe them — those bills already left their pocket.
-    """
-    if PRIMARY_PERSON_ID in person_ids:
-        ix = person_ids.index(PRIMARY_PERSON_ID)
-    else:
-        ix = 0
-    paid = float(amounts[ix]) if ix < len(amounts) else 0.0
-    personal = sum(
-        float(e["amount"])
-        for e in other_expenses
-        if e.get("paid_by") == PRIMARY_PERSON_ID and not expense_counts_in_split(e)
+    """Cash assigned to the primary person (see `assigned_brl_per_person`)."""
+    ix = person_ids.index(PRIMARY_PERSON_ID) if PRIMARY_PERSON_ID in person_ids else 0
+    assigned = assigned_brl_per_person(
+        person_ids, amounts, other_expenses, nubank_per_person
     )
-    card = float(nubank_per_person[ix]) if ix < len(nubank_per_person) else 0.0
-    return round(paid + personal + max(0.0, card), 2)
+    return assigned[ix] if ix < len(assigned) else 0.0
 
 
 def primary_pay_now(

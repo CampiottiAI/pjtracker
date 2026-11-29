@@ -754,7 +754,7 @@
 										type="range"
 										min="0"
 										max="100"
-										step="0.1"
+										step="1"
 										value={pcts[0] * 100}
 										class="flex-1"
 										aria-label={`${personName(personIds[0])} percentual`}
@@ -766,7 +766,7 @@
 										type="number"
 										min="0"
 										max="100"
-										step="0.1"
+										step="1"
 										inputmode="decimal"
 										class="flex h-9 w-20 rounded-md border border-input bg-inset px-2 text-sm tabular-nums"
 										value={pcts[0] * 100}
@@ -788,7 +788,7 @@
 										type="number"
 										min="0"
 										max="100"
-										step="0.1"
+										step="1"
 										inputmode="decimal"
 										class="flex h-9 w-20 rounded-md border border-input bg-inset px-2 text-sm tabular-nums"
 										value={pcts[i] * 100}
@@ -808,6 +808,12 @@
 								<p class="text-sm text-muted-foreground">
 									Total {formatBrl(split.total)}
 								</p>
+								{#each split.person_names as name, i}
+									<div class="flex justify-between text-sm font-medium">
+										<span>{name} total</span>
+										<span class="tabular-nums">{formatBrl(split.assigned_per_person[i])}</span>
+									</div>
+								{/each}
 								{#each split.person_names as name, i}
 									<div class="flex justify-between text-sm">
 										<span>{name} no cartão</span>

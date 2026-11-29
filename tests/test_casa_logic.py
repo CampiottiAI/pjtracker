@@ -109,3 +109,30 @@ def test_primary_assigned_ignores_negative_card():
     )
     assert assigned == 2000.0
 
+
+
+def test_assigned_per_person_all_members():
+    from pjtracker.casa.storage import assigned_brl_per_person
+
+    assigned = assigned_brl_per_person(
+        ["rael", "fer"],
+        [1000.0, 200.0],
+        [
+            {"description": "Mercado", "amount": 80.0, "paid_by": "rael", "split": False},
+            {"description": "Farmácia", "amount": 40.0, "paid_by": "fer", "split": False},
+        ],
+        [500.0, 300.0],
+    )
+    assert assigned == [1580.0, 540.0]
+
+
+def test_assigned_per_person_ignores_negative_card():
+    from pjtracker.casa.storage import assigned_brl_per_person
+
+    assigned = assigned_brl_per_person(
+        ["rael", "fer"],
+        [2000.0, 0.0],
+        [],
+        [-400.0, 400.0],
+    )
+    assert assigned == [2000.0, 400.0]
