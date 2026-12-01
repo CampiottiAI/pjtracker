@@ -37,7 +37,7 @@
 	import UploadFiles from '$lib/components/UploadFiles.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import FilePreviewDialog from '$lib/components/FilePreviewDialog.svelte';
-	import { Button } from '$lib/components/ui/button/index.js';
+	import { Button, buttonVariants } from '$lib/components/ui/button/index.js';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import * as Sheet from '$lib/components/ui/sheet/index.js';
@@ -53,7 +53,8 @@
 		Loader2,
 		ArrowUpDown,
 		FileText,
-		Pencil
+		Pencil,
+		BookOpen
 	} from 'lucide-svelte';
 
 	// ---------------------------------------------------------------------------
@@ -439,6 +440,10 @@
 <div class="space-y-6">
 	<PageHeader title="Notas Fiscais" description="Notas fiscais de serviço e conversão de USD para BRL.">
 		{#snippet actions()}
+			<a href="/nfs/guia" class={buttonVariants({ variant: 'outline' })}>
+				<BookOpen class="h-4 w-4" />
+				Guia de preenchimento
+			</a>
 			<Button onclick={openUpload}>
 				<Plus class="h-4 w-4" />
 				Enviar NF

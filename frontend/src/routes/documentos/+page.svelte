@@ -5,7 +5,8 @@
 		FileText,
 		Receipt,
 		Landmark,
-		WalletCards
+		WalletCards,
+		BookOpen
 	} from 'lucide-svelte';
 
 	type DocLink = {
@@ -45,6 +46,12 @@
 			label: 'Extratos',
 			description: 'Extrato, caixinha e Higlobe',
 			icon: WalletCards
+		},
+		{
+			href: '/nfs/guia',
+			label: 'Guia NFS-e',
+			description: 'Como preencher a NFS-e no portal',
+			icon: BookOpen
 		}
 	];
 </script>
