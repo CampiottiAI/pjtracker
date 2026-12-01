@@ -139,6 +139,9 @@ export type ExtratoEntry = {
 	id: number;
 	extrato_pdf_path: string;
 	caixinha_pdf_path: string | null;
+	caixinha_old_pdf_path: string | null;
+	caixinha_old_saldo_final: number | null;
+	caixinha_old_entries_json: string | null;
 	higlobe_pdf_path: string | null;
 	period_start: string | null;
 	period_end: string | null;

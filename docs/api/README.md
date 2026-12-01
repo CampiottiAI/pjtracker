@@ -610,6 +610,9 @@ The stored row includes fields like:
 - `id`
 - `extrato_pdf_path`
 - `caixinha_pdf_path`
+- `caixinha_old_pdf_path` (old-format caixinha kept after the v2 migration; read-only)
+- `caixinha_old_saldo_final`
+- `caixinha_old_entries_json`
 - `higlobe_pdf_path`
 - `period_start`
 - `period_end`
@@ -648,11 +651,14 @@ Frontend behavior to expect:
 - replacing the main PDF re-parses the extrato and can fail with `409 duplicate_extrato_period`
 - adding or replacing `caixinha` and `higlobe` updates only those parts of the row
 - deleting `caixinha` or `higlobe` returns `204`
+- caixinha PDFs in the newer bank format ("Atividade das Caixinhas", one section per caixinha) are parsed from the PDF text without the LLM; entries carry an extra `caixinha` name and `saldo_final` is the sum of the caixinhas. The older format still goes through the LLM
+- the old-version slot is only filled by `scripts/migrate_caixinha_v2.py`; replacing or deleting `caixinha` never touches it
 
 ### Download routes
 
 - `GET /extratos/{extrato_id}/extrato-pdf`
 - `GET /extratos/{extrato_id}/caixinha-pdf`
+- `GET /extratos/{extrato_id}/caixinha-old-pdf` (404 when there is no old version)
 - `GET /extratos/{extrato_id}/higlobe-pdf`
 
 Only show the `caixinha` and `higlobe` download actions when the corresponding `*_pdf_path` field is present.

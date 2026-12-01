@@ -227,6 +227,9 @@ def init_db() -> None:
             "ALTER TABLE extratos ADD COLUMN caixinha_entries_json TEXT",
             "ALTER TABLE extratos ADD COLUMN updated_at TEXT",
             "ALTER TABLE extratos ADD COLUMN content_hash TEXT",
+            "ALTER TABLE extratos ADD COLUMN caixinha_old_pdf_path TEXT",
+            "ALTER TABLE extratos ADD COLUMN caixinha_old_saldo_final REAL",
+            "ALTER TABLE extratos ADD COLUMN caixinha_old_entries_json TEXT",
         ):
             try:
                 conn.execute(statement)
@@ -1953,7 +1956,12 @@ def delete_extrato(extrato_id: int) -> bool:
     if not row:
         return False
     project_root = Path(DB_PATH).resolve().parent
-    for path_key in ("extrato_pdf_path", "caixinha_pdf_path", "higlobe_pdf_path"):
+    for path_key in (
+        "extrato_pdf_path",
+        "caixinha_pdf_path",
+        "caixinha_old_pdf_path",
+        "higlobe_pdf_path",
+    ):
         raw = row.get(path_key)
         if not raw or (isinstance(raw, str) and not raw.strip()):
             continue

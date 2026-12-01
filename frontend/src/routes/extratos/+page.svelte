@@ -46,7 +46,8 @@
 		ArrowUpDown,
 		CheckCircle2,
 		XCircle,
-		Pencil
+		Pencil,
+		History
 	} from 'lucide-svelte';
 
 	// ---------------------------------------------------------------------------
@@ -96,6 +97,7 @@
 	// Replacement state
 	let replacingExtrato = $state(false);
 	let replacingCaixinha = $state(false);
+	let showOldCaixinha = $state(false);
 	let replacingHiglobe = $state(false);
 	let replaceExtratoInputEl: HTMLInputElement | undefined = $state();
 	let replaceCaixinhaInputEl: HTMLInputElement | undefined = $state();
@@ -284,6 +286,7 @@
 		replacingExtrato = false;
 		replacingCaixinha = false;
 		replacingHiglobe = false;
+		showOldCaixinha = false;
 		detailOpen = true;
 	}
 
@@ -957,6 +960,80 @@
 								<p class="text-sm text-muted-foreground">Nenhum PDF da caixinha anexado.</p>
 							{/if}
 						</div>
+						{#if detailItem.caixinha_old_pdf_path}
+							<div class="space-y-3 border-t pt-4">
+								<Button
+									variant="outline"
+									size="sm"
+									class="h-7 text-xs"
+									onclick={() => (showOldCaixinha = !showOldCaixinha)}
+								>
+									<History class="h-3.5 w-3.5" />
+									{showOldCaixinha ? 'Ocultar versão antiga' : 'Ver versão antiga'}
+								</Button>
+								{#if showOldCaixinha}
+									{@const oldEntries = parseJsonField(detailItem.caixinha_old_entries_json)}
+									<div class="space-y-3 rounded-md border border-dashed p-3">
+										<div class="flex items-center justify-between">
+											<span class="text-xs font-medium text-muted-foreground">
+												Caixinha (versão antiga) · Saldo final
+												<span class="tabular-nums text-foreground">{formatBrl(detailItem.caixinha_old_saldo_final)}</span>
+											</span>
+											<div class="flex items-center gap-1">
+												<Button
+													variant="outline"
+													size="sm"
+													class="h-7 text-xs"
+													onclick={() =>
+														openPreview(
+															`/extratos/${detailItem!.id}/caixinha-old-pdf`,
+															`Caixinha antiga #${detailItem!.id}`,
+															`caixinha_antiga_${detailItem!.id}.pdf`
+														)}
+												>
+													<Eye class="h-3.5 w-3.5" />
+													Visualizar
+												</Button>
+												<Button
+													variant="outline"
+													size="sm"
+													class="h-7 text-xs"
+													onclick={() => downloadFile(`/extratos/${detailItem!.id}/caixinha-old-pdf`, `caixinha_antiga_${detailItem!.id}.pdf`)}
+												>
+													<Download class="h-3.5 w-3.5" />
+													PDF
+												</Button>
+											</div>
+										</div>
+										<div class="text-xs font-medium text-muted-foreground">Movimentações ({oldEntries.length})</div>
+										{#if oldEntries.length > 0}
+											<div class="max-h-64 overflow-auto rounded-md border">
+												<table class="w-full text-xs">
+													<thead class="bg-muted sticky top-0">
+														<tr>
+															{#each Object.keys(oldEntries[0] ?? {}) as key}
+																<th class="px-2 py-1 text-left font-medium text-muted-foreground">{key}</th>
+															{/each}
+														</tr>
+													</thead>
+													<tbody>
+														{#each oldEntries as row}
+															<tr class="border-t border-border">
+																{#each Object.values(row) as val}
+																	<td class="px-2 py-1 whitespace-nowrap">{val ?? ''}</td>
+																{/each}
+															</tr>
+														{/each}
+													</tbody>
+												</table>
+											</div>
+										{:else}
+											<p class="text-sm text-muted-foreground">Nenhuma movimentação extraída.</p>
+										{/if}
+									</div>
+								{/if}
+							</div>
+						{/if}
 					</Card.Content>
 					<input
 						bind:this={replaceCaixinhaInputEl}

@@ -394,6 +394,18 @@ def download_caixinha_pdf(extrato_id: int) -> FileResponse:
     return FileResponse(path, media_type=mt or "application/pdf", filename=path.name)
 
 
+@router.get("/{extrato_id}/caixinha-old-pdf")
+def download_caixinha_old_pdf(extrato_id: int) -> FileResponse:
+    row = get_extrato_by_id(extrato_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Extrato not found")
+    path = resolve_stored_path(row.get("caixinha_old_pdf_path"))
+    if not path or not path.is_file():
+        raise HTTPException(status_code=404, detail="Old caixinha PDF not found")
+    mt, _ = mimetypes.guess_type(str(path))
+    return FileResponse(path, media_type=mt or "application/pdf", filename=path.name)
+
+
 @router.get("/{extrato_id}/higlobe-pdf")
 def download_higlobe_pdf(extrato_id: int) -> FileResponse:
     row = get_extrato_by_id(extrato_id)
