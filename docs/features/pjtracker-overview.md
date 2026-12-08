@@ -19,7 +19,7 @@ Terms used below:
    - After the user confirms, `POST /<domain>` re-parses the file and saves it, for example [nfs.py:67](src/pjtracker/api/routers/nfs.py). It does not trust the preview, so the server re-extracts.
 3. **Extraction is LLM-first, with a fallback.**
    - The LLM is Maritaca (OpenAI-compatible Responses API). It gets the PDF as base64 and a Pydantic schema, and returns structured output ([llm_extraction.py:399](src/pjtracker/llm_extraction.py)).
-   - Defaults: model `s5`, service tier `flex`, timeout 600 s, 2 retries ([llm_extraction.py:20-22,381-392](src/pjtracker/llm_extraction.py)).
+   - Defaults: model `s5`, service tier `default` (standard), timeout 600 s, 2 retries ([llm_extraction.py:20-22,381-392](src/pjtracker/llm_extraction.py)).
    - If a field comes back empty, the parser falls back to a text parser (NFs, [nf_parser.py:294](src/pjtracker/parsers/nf_parser.py)) or to EasyOCR (boletos and DARFs, [boleto_parser.py:132](src/pjtracker/parsers/boleto_parser.py)).
    - Each result carries `source`: `llm`, `merged` or `fallback`.
    - Results are cached in memory by file hash, 16 entries, so a preview followed by a save does not call the LLM twice ([parse_cache.py](src/pjtracker/parsers/parse_cache.py)).
@@ -99,7 +99,7 @@ Setup: `uv sync` for the backend, and `cd frontend && npm install` for the front
 | Name | Type | Required | Description |
 |------|------|----------|-------------|
 | `MARITACA_API_KEY` or `.token` | string | yes (for parsing) | LLM key. The env var wins over the file. |
-| `MARITACA_MODEL` / `MARITACA_SERVICE_TIER` / `MARITACA_BASE_URL` / `MARITACA_TIMEOUT_SECONDS` | string | no | Defaults: `s5`, `flex`, `https://chat.maritaca.ai/api`, 600. |
+| `MARITACA_MODEL` / `MARITACA_SERVICE_TIER` / `MARITACA_BASE_URL` / `MARITACA_TIMEOUT_SECONDS` | string | no | Defaults: `s5`, `default`, `https://chat.maritaca.ai/api`, 600. |
 | `PJTRACKER_OCR` | `0`/`false`/`off` | no | Disables EasyOCR, so parsing is LLM-only ([ocr.py:25](src/pjtracker/parsers/ocr.py)). |
 | `PJTRACKER_DB_PATH` | path | no | Relocates the DB, `pdfs/` and `images/`. **Only honoured by the `pjtracker-check` CLI and the backup scripts, not by the API** (see Limits). |
 | `PJTRACKER_SMTP_USER`, `_SMTP_PASSWORD`, `_ALERT_TO` | string | for email | Alert email. Optional: `_ALERT_FROM`, `_SMTP_HOST` (smtp.gmail.com), `_SMTP_PORT` (587). |
@@ -148,7 +148,7 @@ Endpoint groups ([docs/api/README.md](docs/api/README.md) has the full contract)
 
 ## Critical steps
 - **Writing to SQLite and `pdfs/`.** The PDF is saved before the row insert, and it is removed if the insert is rejected as a duplicate. A crash in between leaves an orphan file.
-- **LLM calls** cost money and can take minutes on the `flex` tier. Never call them from tests; mock the parsers (`tests/test_api.py` pattern).
+- **LLM calls** cost money and can take minutes if the `flex` tier is enabled. Never call them from tests; mock the parsers (`tests/test_api.py` pattern).
 - **Deletes** remove the row and its files ([app.py](src/pjtracker/app.py) `delete_*`). The UI asks for confirmation, but the API does not.
 - **Backups** cover `pjtracker.db`, `pdfs/` and `images/` only. **`data/casa/` (household and cars) is not included** and is git-ignored, so it has no backup in the repo's scripts **(not verified for rclone beyond `backup.sh`'s header)**.
 - **There is no auth.** Anything on the LAN can read, change or delete data.

@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 # S5 reasons natively (xhigh by default); no extra thinking flag is needed.
 DEFAULT_MODEL = os.getenv("MARITACA_MODEL", "s5")
-DEFAULT_SERVICE_TIER = os.getenv("MARITACA_SERVICE_TIER", "flex")
+DEFAULT_SERVICE_TIER = os.getenv("MARITACA_SERVICE_TIER", "default")
 DEFAULT_BASE_URL = os.getenv("MARITACA_BASE_URL", "https://chat.maritaca.ai/api")
 TOKEN_PATH = PROJECT_ROOT / ".token"
 
@@ -412,7 +412,7 @@ def _get_client() -> OpenAI:
     return OpenAI(
         api_key=api_key,
         base_url=DEFAULT_BASE_URL,
-        # Flex can queue for five minutes before generation starts. The SDK
+        # Flex (opt-in via MARITACA_SERVICE_TIER) can queue for five minutes. The SDK
         # retries transient errors (including 429) twice with backoff.
         timeout=float(os.getenv("MARITACA_TIMEOUT_SECONDS", "600")),
         max_retries=2,

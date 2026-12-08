@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import date
 
@@ -62,7 +63,11 @@ def _parse_doc_types(doc_types: str, n_files: int) -> list[str]:
 @router.post("/parse-preview")
 async def parse_financiamento_preview(files: list[UploadFile] = File(...)) -> dict:
     read = await _read_files(files)
-    parsed = [parse_document(data, filename=name, mime_type=mime) for data, name, mime in read]
+    # LLM calls are blocking: run them in threads, all at once, so the API stays responsive
+    # and N files take about as long as the slowest one.
+    parsed = await asyncio.gather(
+        *(asyncio.to_thread(parse_document, data, filename=name, mime_type=mime) for data, name, mime in read)
+    )
     payment_date, value, tipo = combine(parsed)
     return {
         "documents": [

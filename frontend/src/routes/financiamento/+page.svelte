@@ -71,6 +71,33 @@
 	let addOpen = $state(false);
 	let addBusy = $state(false);
 
+	const MAX_SIDE = 1600;
+
+	/** Downscale large photos before parse-preview (lighter upload + faster LLM). Saved files stay original. */
+	async function shrinkForPreview(f: File): Promise<File> {
+		if (!f.type.startsWith('image/') || f.size < 500_000) return f;
+		try {
+			const bmp = await createImageBitmap(f);
+			const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+			const canvas = document.createElement('canvas');
+			canvas.width = Math.round(bmp.width * scale);
+			canvas.height = Math.round(bmp.height * scale);
+			canvas.getContext('2d')?.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+			bmp.close();
+			const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', 0.85));
+			if (!blob || blob.size >= f.size) return f;
+			return new File([blob], f.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+		} catch {
+			return f;
+		}
+	}
+
+	async function parsePreview(selected: File[]): Promise<FinanciamentoPreview> {
+		const p = await financiamentoParsePreview(await Promise.all(selected.map(shrinkForPreview)));
+		// Show the original names (shrunk copies are renamed to .jpg).
+		return { ...p, documents: p.documents.map((d, i) => ({ ...d, filename: selected[i].name })) };
+	}
+
 	function showError(e: unknown, fallback: string) {
 		toast.error(e instanceof ApiError ? formatApiErrorMessage(e.body) : fallback);
 	}
@@ -104,7 +131,7 @@
 		if (added.length === 0) return;
 		previewing = true;
 		try {
-			const p = await financiamentoParsePreview(added);
+			const p = await parsePreview(added);
 			preview = {
 				documents: [...(preview?.documents ?? []), ...p.documents],
 				suggested: preview?.suggested ?? p.suggested
@@ -141,7 +168,7 @@
 		if (!addTarget || selected.length === 0) return;
 		addBusy = true;
 		try {
-			const p = await financiamentoParsePreview(selected);
+			const p = await parsePreview(selected);
 			addFiles = selected;
 			addDocs = p.documents;
 			addDocTypes = p.documents.map((d) => d.doc_type);
