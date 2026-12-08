@@ -63,6 +63,33 @@ class ComprovanteExtraido(BaseModel):
     )
 
 
+class DocumentoFinanciamentoExtraido(BaseModel):
+    tipo_documento: Literal["boleto", "comprovante", "outro"] = Field(
+        description=(
+            "boleto: cobranca a pagar; comprovante: comprovante de pagamento; "
+            "outro: qualquer outro documento do financiamento."
+        ),
+    )
+    data: str | None = Field(
+        default=None,
+        description=(
+            "Data no formato DD/MM/YYYY: data do pagamento se for comprovante, "
+            "data de vencimento se for boleto, data principal do documento nos demais casos."
+        ),
+    )
+    valor: float | None = Field(
+        default=None,
+        description="Valor pago (comprovante) ou valor a pagar (boleto) em reais.",
+    )
+    tipo_amortizacao: Literal["reducao_prazo", "reducao_parcela"] | None = Field(
+        default=None,
+        description=(
+            "reducao_prazo se a amortizacao reduz o prazo, reducao_parcela se reduz "
+            "o valor das parcelas; null se o documento nao informar."
+        ),
+    )
+
+
 class DarfPdfExtraido(BaseModel):
     valor: float | None = Field(
         default=None,
@@ -676,4 +703,28 @@ def analyze_maintenance(
         ),
         user_prompt=user_prompt,
         schema=AnaliseManutencao,
+    )
+
+
+def extract_financiamento_documento(
+    file_bytes: bytes,
+    *,
+    filename: str = "documento.pdf",
+    mime_type: str = "application/pdf",
+) -> LLMExtractionResult:
+    """Extract type, date, value and amortização type from a housing-loan document."""
+    return _extract_structured_data(
+        file_bytes=file_bytes,
+        filename=filename,
+        mime_type=mime_type,
+        system_prompt=(
+            "Voce e um sistema de extracao de dados de documentos de amortizacao "
+            "de financiamento imobiliario no Brasil. Seja preciso e objetivo."
+        ),
+        user_prompt=(
+            "Extraia os dados do documento no formato JSON. Identifique se e um "
+            "boleto, um comprovante de pagamento ou outro documento; a data; o valor; "
+            "e se a amortizacao reduz o prazo ou o valor das parcelas, quando informado."
+        ),
+        schema=DocumentoFinanciamentoExtraido,
     )

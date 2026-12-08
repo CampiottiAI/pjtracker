@@ -3,6 +3,7 @@
 import hashlib
 import re
 import sqlite3
+import uuid
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -259,6 +260,27 @@ def init_db() -> None:
                 withdraw_date TEXT,
                 notes TEXT,
                 created_at TEXT NOT NULL
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS financiamento_amortizacoes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                payment_date TEXT NOT NULL,
+                value REAL NOT NULL,
+                tipo TEXT,
+                created_at TEXT NOT NULL
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS financiamento_documentos (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                amortizacao_id INTEGER NOT NULL,
+                path TEXT NOT NULL,
+                filename TEXT NOT NULL,
+                mime_type TEXT NOT NULL,
+                doc_type TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (amortizacao_id) REFERENCES financiamento_amortizacoes(id)
             )
         """)
 
@@ -2088,4 +2110,145 @@ def delete_withdraw(withdraw_id: int) -> bool:
         return False
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute("DELETE FROM withdraws WHERE id = ?", (withdraw_id,))
+    return True
+
+
+# --- Financiamento (amortizações da casa) ---
+
+
+def _save_financiamento_file(amortizacao_id: int, data: bytes, filename: str, mime_type: str) -> Path:
+    """Save one amortização file: PDFs in PDF_DIR, images in IMAGES_DIR."""
+    target_dir = PDF_DIR if mime_type == "application/pdf" else IMAGES_DIR
+    target_dir.mkdir(parents=True, exist_ok=True)
+    stem, _, ext = Path(filename).name.rpartition(".")
+    name = f"financiamento_{amortizacao_id}_{uuid.uuid4().hex[:8]}_{_sanitize_filename(stem)}.{ext.lower()}"
+    path = target_dir / name
+    path.write_bytes(data)
+    return path
+
+
+def _insert_financiamento_documentos(
+    conn: sqlite3.Connection,
+    amortizacao_id: int,
+    documents: list[tuple[bytes, str, str, str]],
+    now: str,
+    saved: list[Path],
+) -> None:
+    """Write each (bytes, filename, mime_type, doc_type) file and row; appends written paths to `saved`."""
+    for data, filename, mime_type, doc_type in documents:
+        path = _save_financiamento_file(amortizacao_id, data, filename, mime_type)
+        saved.append(path)
+        conn.execute(
+            """
+            INSERT INTO financiamento_documentos
+                (amortizacao_id, path, filename, mime_type, doc_type, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (amortizacao_id, str(path), filename, mime_type, doc_type, now),
+        )
+
+
+def save_financiamento_amortizacao(
+    *,
+    payment_date: str,
+    value: float,
+    tipo: str | None,
+    documents: list[tuple[bytes, str, str, str]],
+) -> int:
+    """Insert an amortização and its documents (bytes, filename, mime_type, doc_type). Returns the new id."""
+    now = datetime.now(timezone.utc).isoformat()
+    saved: list[Path] = []
+    try:
+        with sqlite3.connect(DB_PATH) as conn:
+            cur = conn.execute(
+                """
+                INSERT INTO financiamento_amortizacoes (payment_date, value, tipo, created_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (payment_date, value, tipo, now),
+            )
+            amortizacao_id = int(cur.lastrowid)
+            _insert_financiamento_documentos(conn, amortizacao_id, documents, now, saved)
+    except Exception:
+        for path in saved:
+            path.unlink(missing_ok=True)
+        raise
+    return amortizacao_id
+
+
+def add_financiamento_documentos(
+    amortizacao_id: int,
+    documents: list[tuple[bytes, str, str, str]],
+) -> bool:
+    """Attach more documents to an existing amortização; its value is unchanged. False if not found."""
+    if get_financiamento_amortizacao_by_id(amortizacao_id) is None:
+        return False
+    now = datetime.now(timezone.utc).isoformat()
+    saved: list[Path] = []
+    try:
+        with sqlite3.connect(DB_PATH) as conn:
+            _insert_financiamento_documentos(conn, amortizacao_id, documents, now, saved)
+    except Exception:
+        for path in saved:
+            path.unlink(missing_ok=True)
+        raise
+    return True
+
+
+def _get_financiamento_documentos(conn: sqlite3.Connection, amortizacao_id: int) -> list[dict]:
+    cur = conn.execute(
+        "SELECT * FROM financiamento_documentos WHERE amortizacao_id = ? ORDER BY id",
+        (amortizacao_id,),
+    )
+    return [dict(r) for r in cur.fetchall()]
+
+
+def get_financiamento_amortizacoes() -> list[dict]:
+    """Return all amortizações with their documents, newest payment first."""
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        rows = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT * FROM financiamento_amortizacoes ORDER BY payment_date DESC, id DESC"
+            ).fetchall()
+        ]
+        for row in rows:
+            row["documents"] = _get_financiamento_documentos(conn, row["id"])
+        return rows
+
+
+def get_financiamento_amortizacao_by_id(amortizacao_id: int) -> dict | None:
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            "SELECT * FROM financiamento_amortizacoes WHERE id = ?", (amortizacao_id,)
+        ).fetchone()
+        if not row:
+            return None
+        out = dict(row)
+        out["documents"] = _get_financiamento_documentos(conn, amortizacao_id)
+        return out
+
+
+def get_financiamento_documento(amortizacao_id: int, doc_id: int) -> dict | None:
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            "SELECT * FROM financiamento_documentos WHERE id = ? AND amortizacao_id = ?",
+            (doc_id, amortizacao_id),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def delete_financiamento_amortizacao(amortizacao_id: int) -> bool:
+    """Delete an amortização, its document rows and files. Returns False if not found."""
+    row = get_financiamento_amortizacao_by_id(amortizacao_id)
+    if not row:
+        return False
+    for doc in row["documents"]:
+        Path(doc["path"]).unlink(missing_ok=True)
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute("DELETE FROM financiamento_documentos WHERE amortizacao_id = ?", (amortizacao_id,))
+        conn.execute("DELETE FROM financiamento_amortizacoes WHERE id = ?", (amortizacao_id,))
     return True

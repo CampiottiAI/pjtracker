@@ -35,7 +35,12 @@ import type {
 	Car,
 	MaintenanceRecord,
 	MaintenancePreview,
-	MaintenanceAttachment
+	MaintenanceAttachment,
+	FinanciamentoPreview,
+	FinanciamentoAmortizacao,
+	FinanciamentoListResponse,
+	FinanciamentoDocType,
+	FinanciamentoTipo
 } from './types';
 
 /**
@@ -847,4 +852,57 @@ export async function deleteMaintenanceAttachment(
 export function apiFileUrl(path: string): string {
 	const p = path.startsWith('/') ? path : `/${path}`;
 	return `${getApiBaseUrl()}${p}`;
+}
+
+// ---------------------------------------------------------------------------
+// Financiamento
+// ---------------------------------------------------------------------------
+
+export async function financiamentoParsePreview(files: File[]): Promise<FinanciamentoPreview> {
+	const form = new FormData();
+	for (const f of files) form.append('files', f);
+	return apiForm<FinanciamentoPreview>('/financiamento/parse-preview', form);
+}
+
+export async function createFinanciamentoAmortizacao(
+	files: File[],
+	payload: {
+		payment_date: string;
+		value: number;
+		tipo_amortizacao: FinanciamentoTipo | null;
+		doc_types: FinanciamentoDocType[];
+	}
+): Promise<FinanciamentoAmortizacao> {
+	const form = new FormData();
+	for (const f of files) form.append('files', f);
+	form.append('payment_date', payload.payment_date);
+	form.append('value', String(payload.value));
+	if (payload.tipo_amortizacao) form.append('tipo_amortizacao', payload.tipo_amortizacao);
+	form.append('doc_types', JSON.stringify(payload.doc_types));
+	return apiForm<FinanciamentoAmortizacao>('/financiamento', form);
+}
+
+/** Attach more files to an existing amortização (value unchanged). */
+export async function addFinanciamentoDocumentos(
+	id: number,
+	files: File[],
+	docTypes: FinanciamentoDocType[]
+): Promise<FinanciamentoAmortizacao> {
+	const form = new FormData();
+	for (const f of files) form.append('files', f);
+	form.append('doc_types', JSON.stringify(docTypes));
+	return apiForm<FinanciamentoAmortizacao>(`/financiamento/${id}/documents`, form);
+}
+
+export async function listFinanciamento(): Promise<FinanciamentoListResponse> {
+	return apiJson<FinanciamentoListResponse>('/financiamento');
+}
+
+export async function deleteFinanciamentoAmortizacao(id: number): Promise<void> {
+	await apiJson(`/financiamento/${id}`, { method: 'DELETE' });
+}
+
+/** API path for FilePreviewDialog / downloadBlob. */
+export function financiamentoDocumentPath(amortizacaoId: number, docId: number): string {
+	return `/financiamento/${amortizacaoId}/documents/${docId}`;
 }

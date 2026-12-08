@@ -490,3 +490,49 @@ export type MaintenancePreview = {
 	filename: string;
 	mime_type: string;
 };
+
+// Financiamento (amortizações)
+
+export type FinanciamentoDocType = 'boleto' | 'comprovante' | 'outro';
+export type FinanciamentoTipo = 'reducao_prazo' | 'reducao_parcela';
+
+export type FinanciamentoPreviewDocument = {
+	filename: string;
+	doc_type: FinanciamentoDocType;
+	date: string | null;
+	value: number | null;
+	tipo_amortizacao: FinanciamentoTipo | null;
+	error: string | null;
+};
+
+export type FinanciamentoPreview = {
+	documents: FinanciamentoPreviewDocument[];
+	suggested: {
+		payment_date: string | null;
+		value: number | null;
+		tipo_amortizacao: FinanciamentoTipo | null;
+	};
+};
+
+export type FinanciamentoDocumento = {
+	id: number;
+	amortizacao_id: number;
+	filename: string;
+	mime_type: string;
+	doc_type: FinanciamentoDocType;
+	created_at: string;
+};
+
+export type FinanciamentoAmortizacao = {
+	id: number;
+	payment_date: string;
+	value: number;
+	tipo: FinanciamentoTipo | null;
+	created_at: string;
+	documents: FinanciamentoDocumento[];
+};
+
+export type FinanciamentoListResponse = {
+	items: FinanciamentoAmortizacao[];
+	total: number;
+};

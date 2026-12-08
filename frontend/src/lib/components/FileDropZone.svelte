@@ -5,6 +5,7 @@
 	let {
 		accept = '.pdf',
 		multiple = false,
+		append = false,
 		loading = false,
 		file = $bindable<File | null>(null),
 		files = $bindable<File[]>([]),
@@ -13,6 +14,8 @@
 	}: {
 		accept?: string;
 		multiple?: boolean;
+		/** With `multiple`: new files are added to `files` instead of replacing them; `onchange` gets only the new ones. */
+		append?: boolean;
 		loading?: boolean;
 		file?: File | null;
 		files?: File[];
@@ -27,7 +30,7 @@
 		if (loading || !fileList || fileList.length === 0) return;
 		const arr = Array.from(fileList);
 		if (multiple) {
-			files = arr;
+			files = append ? [...files, ...arr] : arr;
 		} else {
 			file = arr[0];
 			files = arr.slice(0, 1);
@@ -84,7 +87,7 @@
 	{:else if hasFile}
 		<FileCheck class="h-6 w-6 text-muted-foreground mb-2" />
 		<span class="text-sm text-foreground font-medium truncate max-w-full">{displayName}</span>
-		<span class="text-xs text-muted-foreground mt-1">Clique ou arraste para substituir</span>
+		<span class="text-xs text-muted-foreground mt-1">{append ? 'Clique ou arraste para adicionar mais' : 'Clique ou arraste para substituir'}</span>
 	{:else}
 		<Upload class="h-6 w-6 text-muted-foreground mb-2" />
 		<span class="text-sm text-muted-foreground">{label}</span>

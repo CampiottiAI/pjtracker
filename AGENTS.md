@@ -57,6 +57,7 @@ Upload flow is always **parse-preview (no save) → user confirms → create**. 
 | Withdraws | `/withdraws` | BRL withdrawals per fiscal month |
 | Casa | `/casa` | Household bills, split, month snapshots |
 | Cars | `/cars` | Named cars + maintenance quotes (JSON under `data/casa/`); UI `/carros` |
+| Financiamento | `/financiamento` | House-loan amortizações: several files per action, LLM date/value/type; SQLite + pdfs/images |
 | Fluxo | `/fluxo` | Aggregated coverage (saques vs casa + empresa) |
 | Fiscal months | `/fiscal-months` | Completeness: 2 NFs, 1 boleto+receipt, 1 DARF+receipt, 1 extrato+caixinha; Higlobe optional |
 | Analytics | `/analytics` | NF time series |

@@ -16,6 +16,7 @@ from .routers import (
     casa,
     darfs,
     extratos,
+    financiamento,
     fiscal_months,
     fluxo,
     health,
@@ -52,4 +53,5 @@ app.include_router(analytics.router, prefix=api_prefix)
 app.include_router(withdraws.router, prefix=api_prefix)
 app.include_router(casa.router, prefix=api_prefix)
 app.include_router(cars.router, prefix=api_prefix)
+app.include_router(financiamento.router, prefix=api_prefix)
 app.include_router(fluxo.router, prefix=api_prefix)

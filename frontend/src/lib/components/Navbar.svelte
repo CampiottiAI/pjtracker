@@ -15,7 +15,8 @@
 		FileText,
 		Car,
 		Download,
-		LoaderCircle
+		LoaderCircle,
+		Landmark
 	} from 'lucide-svelte';
 
 	type NavItem = { href: string; label: string; icon: typeof LayoutDashboard };
@@ -24,6 +25,7 @@
 		{ href: '/', label: 'Fluxo', icon: LayoutDashboard },
 		{ href: '/casa', label: 'Casa', icon: Home },
 		{ href: '/carros', label: 'Carros', icon: Car },
+		{ href: '/financiamento', label: 'Financiamento', icon: Landmark },
 		{ href: '/documentos', label: 'Documentos', icon: FolderOpen },
 		{ href: '/analytics', label: 'Análises', icon: BarChart3 }
 	];

@@ -770,6 +770,25 @@ Create response is the saved record. If analysis fails, the record is still kept
 
 Prefer download routes over `source.path` / `attachments[].path`.
 
+## Financiamento
+
+Amortizações of the house loan (one loan). One action groups several files (boleto, comprovante, others). Rows are in SQLite (`financiamento_amortizacoes`, `financiamento_documentos`); files go to `pdfs/` (PDFs) and `images/` (images) with a `financiamento_` prefix, so backups include them. UI route: `/financiamento` (own navbar tab; not on Fluxo or fiscal months).
+
+### Flow
+
+1. `POST /financiamento/parse-preview` multipart `files` (1+; pdf/jpg/jpeg/png/webp) — no save. Returns `documents[]` (`filename`, `doc_type` boleto|comprovante|outro, `date` YYYY-MM-DD, `value`, `tipo_amortizacao`, `error`) and `suggested` `{ payment_date, value, tipo_amortizacao }` — comprovante first, then boleto.
+2. User edits date, value, type and per-file `doc_type`.
+3. `POST /financiamento` multipart `files` + form `payment_date` (YYYY-MM-DD), `value` (> 0), `doc_types` (JSON list, one per file), optional `tipo_amortizacao` (`reducao_prazo` | `reducao_parcela`) — **does not re-parse**.
+
+### Routes
+
+- `GET /financiamento` → `{ items, total }`, newest `payment_date` first; each item has `documents[]`
+- `POST /financiamento/{id}/documents` multipart `files` + form `doc_types` (JSON list, one per file) — attach more files to an existing amortização; `payment_date`, `value` and `tipo` do not change, so the total counts the value once. 404 if the amortização does not exist. The UI runs `parse-preview` first to suggest each `doc_type`.
+- `DELETE /financiamento/{id}` (204; also deletes files)
+- `GET /financiamento/{id}/documents/{doc_id}` — inline file
+
+No edit routes for date/value/type: create, add documents and delete only.
+
 ## Analytics
 
 ### NF series
