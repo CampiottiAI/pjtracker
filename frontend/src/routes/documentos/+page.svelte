@@ -6,7 +6,8 @@
 		Receipt,
 		Landmark,
 		WalletCards,
-		BookOpen
+		BookOpen,
+		FileSpreadsheet
 	} from 'lucide-svelte';
 
 	type DocLink = {
@@ -46,6 +47,12 @@
 			label: 'Extratos',
 			description: 'Extrato, caixinha e Higlobe',
 			icon: WalletCards
+		},
+		{
+			href: '/invoices',
+			label: 'Invoices',
+			description: 'Invoices em USD (Bill To, horas, valor recebido)',
+			icon: FileSpreadsheet
 		},
 		{
 			href: '/nfs/guia',

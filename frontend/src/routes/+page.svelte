@@ -41,7 +41,8 @@
 		Pencil,
 		Trash2,
 		Banknote,
-		Download
+		Download,
+		FileSpreadsheet
 	} from 'lucide-svelte';
 
 	let months = $state<string[]>([]);
@@ -377,7 +378,20 @@
 						ok: fluxo.completeness.extratos_ok,
 						required: 1,
 						href: `/extratos?fiscal_mes=${selectedMonth}`
-					}
+					},
+					// Required from 2026-12; earlier months show it only if an invoice was uploaded.
+					...(fluxo.completeness.invoice_required || fluxo.completeness.invoices_count > 0
+						? [
+								{
+									label: 'Invoice',
+									icon: FileSpreadsheet,
+									count: fluxo.completeness.invoices_count,
+									ok: fluxo.completeness.invoices_ok,
+									required: 1,
+									href: `/invoices?fiscal_mes=${selectedMonth}`
+								}
+							]
+						: [])
 				]
 			: []
 	);

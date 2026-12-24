@@ -220,6 +220,10 @@ export type CompletenessResponse = {
 	extratos_ok: boolean;
 	extratos_higlobe_count: number;
 	higlobe_ok: boolean;
+	invoices_count: number;
+	/** Invoices are required from 2026-12 on. */
+	invoice_required: boolean;
+	invoices_ok: boolean;
 	month_complete: boolean;
 };
 
@@ -535,4 +539,44 @@ export type FinanciamentoAmortizacao = {
 export type FinanciamentoListResponse = {
 	items: FinanciamentoAmortizacao[];
 	total: number;
+};
+
+// Invoices (contractor invoices in USD)
+
+export type InvoicePreview = {
+	company: string | null;
+	invoice_number: string | null;
+	/** YYYY-MM-DD */
+	invoice_date: string | null;
+	/** YYYY-MM from the invoice Month/Year */
+	fiscal_mes: string | null;
+	/** Fraction of the full hours worked (e.g. 0.83). */
+	quantity: number | null;
+	/** Full price if every hour is worked. */
+	unit_price_usd: number | null;
+	/** Amount actually received: quantity × unit price. */
+	subtotal_usd: number | null;
+	error: string | null;
+};
+
+export type InvoiceEntry = {
+	id: number;
+	fiscal_mes: string;
+	company: string | null;
+	invoice_number: string | null;
+	invoice_date: string | null;
+	quantity: number;
+	unit_price_usd: number;
+	subtotal_usd: number;
+	created_at: string;
+};
+
+export type CreateInvoicePayload = {
+	fiscal_mes: string;
+	quantity: number;
+	unit_price_usd: number;
+	subtotal_usd: number;
+	company: string | null;
+	invoice_number: string | null;
+	invoice_date: string | null;
 };

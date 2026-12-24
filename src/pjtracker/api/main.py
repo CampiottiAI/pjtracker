@@ -20,6 +20,7 @@ from .routers import (
     fiscal_months,
     fluxo,
     health,
+    invoices,
     irpj_csll,
     nfs,
     receipts,
@@ -44,6 +45,7 @@ app.include_router(health.router, prefix=api_prefix)
 app.include_router(backups.router, prefix=api_prefix)
 app.include_router(receipts.router, prefix=api_prefix)
 app.include_router(nfs.router, prefix=api_prefix)
+app.include_router(invoices.router, prefix=api_prefix)
 app.include_router(boletos.router, prefix=api_prefix)
 app.include_router(darfs.router, prefix=api_prefix)
 app.include_router(irpj_csll.router, prefix=api_prefix)

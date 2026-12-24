@@ -40,7 +40,10 @@ import type {
 	FinanciamentoAmortizacao,
 	FinanciamentoListResponse,
 	FinanciamentoDocType,
-	FinanciamentoTipo
+	FinanciamentoTipo,
+	InvoicePreview,
+	InvoiceEntry,
+	CreateInvoicePayload
 } from './types';
 
 /**
@@ -905,4 +908,41 @@ export async function deleteFinanciamentoAmortizacao(id: number): Promise<void> 
 /** API path for FilePreviewDialog / downloadBlob. */
 export function financiamentoDocumentPath(amortizacaoId: number, docId: number): string {
 	return `/financiamento/${amortizacaoId}/documents/${docId}`;
+}
+
+// ---------------------------------------------------------------------------
+// Invoices
+// ---------------------------------------------------------------------------
+
+export async function invoiceParsePreview(file: File): Promise<InvoicePreview> {
+	const form = new FormData();
+	form.append('file', file);
+	return apiForm<InvoicePreview>('/invoices/parse-preview', form);
+}
+
+export async function createInvoice(file: File, payload: CreateInvoicePayload): Promise<InvoiceEntry> {
+	const form = new FormData();
+	form.append('file', file);
+	form.append('fiscal_mes', payload.fiscal_mes);
+	form.append('quantity', String(payload.quantity));
+	form.append('unit_price_usd', String(payload.unit_price_usd));
+	form.append('subtotal_usd', String(payload.subtotal_usd));
+	if (payload.company) form.append('company', payload.company);
+	if (payload.invoice_number) form.append('invoice_number', payload.invoice_number);
+	if (payload.invoice_date) form.append('invoice_date', payload.invoice_date);
+	return apiForm<InvoiceEntry>('/invoices', form);
+}
+
+export async function listInvoices(fiscalMes?: string): Promise<InvoiceEntry[]> {
+	const q = fiscalMes ? `?fiscal_mes=${encodeURIComponent(fiscalMes)}` : '';
+	return apiJson<InvoiceEntry[]>(`/invoices${q}`);
+}
+
+export async function deleteInvoice(id: number): Promise<void> {
+	await apiJson(`/invoices/${id}`, { method: 'DELETE' });
+}
+
+/** API path for FilePreviewDialog / downloadBlob. */
+export function invoicePdfPath(id: number): string {
+	return `/invoices/${id}/pdf`;
 }

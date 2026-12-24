@@ -283,6 +283,20 @@ def init_db() -> None:
                 FOREIGN KEY (amortizacao_id) REFERENCES financiamento_amortizacoes(id)
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS invoices (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                fiscal_mes TEXT NOT NULL,
+                company TEXT,
+                invoice_number TEXT,
+                invoice_date TEXT,
+                quantity REAL NOT NULL,
+                unit_price_usd REAL NOT NULL,
+                subtotal_usd REAL NOT NULL,
+                pdf_path TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+        """)
 
 
 WITHDRAW_TARGET_BRL = 50_000.0
@@ -2251,4 +2265,82 @@ def delete_financiamento_amortizacao(amortizacao_id: int) -> bool:
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute("DELETE FROM financiamento_documentos WHERE amortizacao_id = ?", (amortizacao_id,))
         conn.execute("DELETE FROM financiamento_amortizacoes WHERE id = ?", (amortizacao_id,))
+    return True
+
+
+# --- Invoices (contractor invoices in USD) ---
+
+
+def save_invoice(
+    *,
+    fiscal_mes: str,
+    company: str | None,
+    invoice_number: str | None,
+    invoice_date: str | None,
+    quantity: float,
+    unit_price_usd: float,
+    subtotal_usd: float,
+    pdf_bytes: bytes,
+) -> int:
+    """Save the invoice PDF to pdfs/ and insert its row. Returns the new id."""
+    PDF_DIR.mkdir(parents=True, exist_ok=True)
+    safe_number = _sanitize_filename(invoice_number or "nonum")[:30]
+    path = PDF_DIR / f"invoice_{fiscal_mes}_{safe_number}_{uuid.uuid4().hex[:8]}.pdf"
+    path.write_bytes(pdf_bytes)
+    now = datetime.now(timezone.utc).isoformat()
+    try:
+        with sqlite3.connect(DB_PATH) as conn:
+            cur = conn.execute(
+                """
+                INSERT INTO invoices (fiscal_mes, company, invoice_number, invoice_date,
+                    quantity, unit_price_usd, subtotal_usd, pdf_path, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    fiscal_mes,
+                    company,
+                    invoice_number,
+                    invoice_date,
+                    quantity,
+                    unit_price_usd,
+                    subtotal_usd,
+                    str(path),
+                    now,
+                ),
+            )
+            return int(cur.lastrowid)
+    except Exception:
+        path.unlink(missing_ok=True)
+        raise
+
+
+def get_invoices(fiscal_mes: str | None = None) -> list[dict]:
+    """Return invoices, optionally for one fiscal_mes. Newest first."""
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        if fiscal_mes is not None:
+            cur = conn.execute(
+                "SELECT * FROM invoices WHERE fiscal_mes = ? ORDER BY id DESC",
+                (fiscal_mes,),
+            )
+        else:
+            cur = conn.execute("SELECT * FROM invoices ORDER BY fiscal_mes DESC, id DESC")
+        return [dict(r) for r in cur.fetchall()]
+
+
+def get_invoice_by_id(invoice_id: int) -> dict | None:
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute("SELECT * FROM invoices WHERE id = ?", (invoice_id,)).fetchone()
+        return dict(row) if row else None
+
+
+def delete_invoice(invoice_id: int) -> bool:
+    """Delete an invoice row and its PDF. Returns False if not found."""
+    row = get_invoice_by_id(invoice_id)
+    if not row:
+        return False
+    Path(row["pdf_path"]).unlink(missing_ok=True)
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute("DELETE FROM invoices WHERE id = ?", (invoice_id,))
     return True

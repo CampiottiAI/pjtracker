@@ -211,6 +211,31 @@ class NfPdfExtraida(BaseModel):
     )
 
 
+class InvoiceExtraida(BaseModel):
+    empresa: str | None = Field(
+        default=None,
+        description="Nome da empresa no campo 'Bill To' (o cliente), nao a empresa emissora.",
+    )
+    numero: str | None = Field(default=None, description="Invoice No, exatamente como aparece.")
+    data: str | None = Field(default=None, description="Data da invoice ('Date') no formato DD/MM/YYYY.")
+    mes_referencia: str | None = Field(
+        default=None,
+        description="Mes e ano do servico (colunas Month e Year) no formato MM/YYYY.",
+    )
+    quantidade: float | None = Field(
+        default=None,
+        description="Coluna 'Quantity': fracao das horas trabalhadas (ex.: 0.83).",
+    )
+    preco_unitario_usd: float | None = Field(
+        default=None,
+        description="Coluna 'Unit Price' em USD: valor cheio se todas as horas forem trabalhadas.",
+    )
+    subtotal_usd: float | None = Field(
+        default=None,
+        description="Coluna 'Subtotal (USD)': valor realmente recebido (Quantity x Unit Price).",
+    )
+
+
 class ExtratoEntryExtraida(BaseModel):
     data: str = Field(description="Data da transacao no formato DD/MM/YYYY.")
     nome: str = Field(description="Nome resumido da transacao.")
@@ -727,4 +752,25 @@ def extract_financiamento_documento(
             "e se a amortizacao reduz o prazo ou o valor das parcelas, quando informado."
         ),
         schema=DocumentoFinanciamentoExtraido,
+    )
+
+
+def extract_invoice_pdf(
+    file_bytes: bytes, filename: str = "invoice.pdf"
+) -> LLMExtractionResult:
+    """Extract Bill To, quantity, unit price and subtotal from a contractor invoice."""
+    return _extract_structured_data(
+        file_bytes=file_bytes,
+        filename=filename,
+        mime_type="application/pdf",
+        system_prompt=(
+            "Voce e um sistema de extracao de dados de invoices em ingles emitidas "
+            "por uma empresa brasileira para clientes no exterior. Seja preciso e objetivo."
+        ),
+        user_prompt=(
+            "Extraia os dados da invoice no formato JSON: a empresa do campo Bill To, "
+            "o numero da invoice, a data, o mes/ano do servico, a Quantity, o Unit Price "
+            "e o Subtotal (USD). Valores numericos sem simbolos de moeda nem separador de milhar."
+        ),
+        schema=InvoiceExtraida,
     )

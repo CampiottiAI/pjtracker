@@ -12,6 +12,7 @@ from pjtracker.app import (
     get_darfs,
     get_explicit_fiscal_months,
     get_extratos,
+    get_invoices,
     get_irpj_cslls,
     get_nf_entries,
     get_nf_images,
@@ -24,6 +25,9 @@ REQUIRED_BOLETO_WITH_RECEIPT = 1
 REQUIRED_DARF_WITH_RECEIPT = 1
 REQUIRED_IRPJ_CSLL_WITH_RECEIPT = 1
 REQUIRED_EXTRATO_COM_CAIXINHA = 1
+REQUIRED_INVOICES = 1
+# Invoices are tracked from this month on; earlier months show them but do not need them.
+INVOICES_REQUIRED_FROM = "2026-12"
 QUARTER_ENDING_MONTHS = {"03", "06", "09", "12"}
 
 
@@ -32,6 +36,10 @@ def is_irpj_csll_required(fiscal_mes: str) -> bool:
     if len(parts) != 2:
         return False
     return parts[1] in QUARTER_ENDING_MONTHS
+
+
+def is_invoice_required(fiscal_mes: str) -> bool:
+    return fiscal_mes >= INVOICES_REQUIRED_FROM
 
 
 def collect_fiscal_months() -> list[str]:
@@ -56,6 +64,8 @@ def collect_fiscal_months() -> list[str]:
         fm = row.get("fiscal_mes")
         if fm and str(fm).strip():
             months.add(str(fm).strip())
+    for row in get_invoices():
+        months.add(row["fiscal_mes"])
     for fm in get_withdraw_fiscal_months():
         if fm:
             months.add(fm)
@@ -76,6 +86,9 @@ def month_completeness(fm: str) -> dict:
     extratos = get_extratos(fiscal_mes=fm)
     extratos_com_caixinha = [e for e in extratos if e.get("caixinha_pdf_path")]
     extratos_com_higlobe = [e for e in extratos if e.get("higlobe_pdf_path")]
+    invoices = get_invoices(fiscal_mes=fm)
+    invoice_required = is_invoice_required(fm)
+    invoices_ok = len(invoices) >= REQUIRED_INVOICES if invoice_required else True
 
     return {
         "fiscal_mes": fm,
@@ -96,6 +109,9 @@ def month_completeness(fm: str) -> dict:
         "extratos_ok": len(extratos_com_caixinha) >= REQUIRED_EXTRATO_COM_CAIXINHA,
         "extratos_higlobe_count": len(extratos_com_higlobe),
         "higlobe_ok": len(extratos_com_higlobe) >= 1,
+        "invoices_count": len(invoices),
+        "invoice_required": invoice_required,
+        "invoices_ok": invoices_ok,
         "month_complete": (
             len(nfs) >= REQUIRED_NFS
             and len(boletos_with_receipt) >= REQUIRED_BOLETO_WITH_RECEIPT
@@ -105,6 +121,7 @@ def month_completeness(fm: str) -> dict:
                 or len(irpj_cslls_with_receipt) >= REQUIRED_IRPJ_CSLL_WITH_RECEIPT
             )
             and len(extratos_com_caixinha) >= REQUIRED_EXTRATO_COM_CAIXINHA
+            and invoices_ok
         ),
     }
 
@@ -124,7 +141,7 @@ def _add_file_to_zip(zf: zipfile.ZipFile, arcname: str, path: Path) -> bool:
 
 
 def build_fiscal_month_pack(fiscal_mes: str) -> bytes | None:
-    """Build zip bytes for NF/extrato documents in a fiscal month. Returns None if empty."""
+    """Build zip bytes for NF/extrato/invoice documents in a fiscal month. Returns None if empty."""
     buffer = io.BytesIO()
     added = 0
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -163,6 +180,11 @@ def build_fiscal_month_pack(fiscal_mes: str) -> bytes | None:
                     zf, f"extratos/{arc_suffix}_{extrato_id}.pdf", path
                 ):
                     added += 1
+
+        for invoice in get_invoices(fiscal_mes=fiscal_mes):
+            path = resolve_stored_path(invoice["pdf_path"])
+            if path and _add_file_to_zip(zf, f"invoices/invoice_{invoice['id']}.pdf", path):
+                added += 1
 
     if added == 0:
         return None

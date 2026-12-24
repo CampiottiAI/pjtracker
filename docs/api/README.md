@@ -663,6 +663,26 @@ Frontend behavior to expect:
 
 Only show the `caixinha` and `higlobe` download actions when the corresponding `*_pdf_path` field is present.
 
+## Invoices
+
+Contractor invoices in USD, one PDF each, per fiscal month. Rows are in SQLite (`invoices`); PDFs go to `pdfs/` with an `invoice_` prefix. UI route: `/invoices` (under Documentos; Fluxo checklist). Required (1 per month) from `2026-12` on; earlier months do not need one.
+
+The LLM reads: **Bill To** → `company`; **Quantity** → `quantity` (fraction of the full hours worked); **Unit Price** → `unit_price_usd` (full price if every hour is worked); **Subtotal (USD)** → `subtotal_usd` (what is actually received, `quantity × unit_price_usd`). It also reads the invoice number, date and the Month/Year columns (suggested `fiscal_mes`).
+
+### Flow
+
+1. `POST /invoices/parse-preview` multipart `file` (PDF) — no save. Returns `company`, `invoice_number`, `invoice_date` (YYYY-MM-DD), `fiscal_mes` (YYYY-MM), `quantity`, `unit_price_usd`, `subtotal_usd`, `error`. If the subtotal is missing, it is computed from quantity × unit price.
+2. User edits the fields (the UI recomputes the subtotal when quantity or unit price change).
+3. `POST /invoices` multipart `file` + form `fiscal_mes`, `quantity`, `unit_price_usd`, `subtotal_usd` (all > 0), optional `company`, `invoice_number`, `invoice_date` — **does not re-parse**.
+
+### Routes
+
+- `GET /invoices?fiscal_mes=YYYY-MM` → list (all months if omitted), newest first
+- `DELETE /invoices/{id}` (204; also deletes the PDF)
+- `GET /invoices/{id}/pdf` — inline PDF
+
+Invoice PDFs are also in the fiscal month pack (`invoices/invoice_{id}.pdf`).
+
 ## Fiscal months
 
 ### What this is for
@@ -700,7 +720,10 @@ Response fields:
 - `extratos_ok`
 - `extratos_higlobe_count`
 - `higlobe_ok`
-- `month_complete`
+- `invoices_count`
+- `invoice_required` (true from `2026-12` on)
+- `invoices_ok` (true when not required)
+- `month_complete` (includes `invoices_ok`)
 
 This is useful for:
 

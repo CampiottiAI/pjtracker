@@ -56,7 +56,8 @@
 				pathname.startsWith('/boletos') ||
 				pathname.startsWith('/darfs') ||
 				pathname.startsWith('/irpj-csll') ||
-				pathname.startsWith('/extratos')
+				pathname.startsWith('/extratos') ||
+				pathname.startsWith('/invoices')
 			);
 		}
 		return pathname.startsWith(href);

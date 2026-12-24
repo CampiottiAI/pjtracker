@@ -48,6 +48,8 @@ def _completeness_missing_count(completeness: dict) -> int:
         missing += 1
     if not completeness.get("extratos_ok"):
         missing += 1
+    if not completeness.get("invoices_ok"):
+        missing += 1
     return missing
 
 
