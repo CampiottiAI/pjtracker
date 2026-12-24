@@ -8,13 +8,14 @@ from datetime import date
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 
-from pjtracker.api.schemas.common import FISCAL_MES_REGEX
+from pjtracker.api.schemas.common import FISCAL_MES_REGEX, CreateFiscalMonthRequest
 from pjtracker.api.services.paths import resolve_stored_path
 from pjtracker.app import (
     delete_invoice,
     get_invoice_by_id,
     get_invoices,
     save_invoice,
+    update_invoice_fiscal_mes,
 )
 from pjtracker.parsers.invoice_parser import parse_invoice_pdf
 
@@ -81,6 +82,15 @@ async def create_invoice(
 @router.get("")
 def list_invoices(fiscal_mes: str | None = Query(None)) -> list[dict]:
     return get_invoices(fiscal_mes=(fiscal_mes or "").strip() or None)
+
+
+@router.patch("/{invoice_id}")
+def patch_invoice(invoice_id: int, body: CreateFiscalMonthRequest) -> dict:
+    """Move an invoice to another fiscal month. Unlike NFs, the month cannot be cleared."""
+    if not get_invoice_by_id(invoice_id):
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    update_invoice_fiscal_mes(invoice_id, body.fiscal_mes)
+    return get_invoice_by_id(invoice_id)
 
 
 @router.delete("/{invoice_id}", status_code=204)

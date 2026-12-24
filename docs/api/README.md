@@ -678,6 +678,7 @@ The LLM reads: **Bill To** → `company`; **Quantity** → `quantity` (fraction 
 ### Routes
 
 - `GET /invoices?fiscal_mes=YYYY-MM` → list (all months if omitted), newest first
+- `PATCH /invoices/{id}` JSON `{ "fiscal_mes": "YYYY-MM" }` — required, cannot be cleared
 - `DELETE /invoices/{id}` (204; also deletes the PDF)
 - `GET /invoices/{id}/pdf` — inline PDF
 

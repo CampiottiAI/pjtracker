@@ -2335,6 +2335,11 @@ def get_invoice_by_id(invoice_id: int) -> dict | None:
         return dict(row) if row else None
 
 
+def update_invoice_fiscal_mes(invoice_id: int, fiscal_mes: str) -> None:
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute("UPDATE invoices SET fiscal_mes = ? WHERE id = ?", (fiscal_mes, invoice_id))
+
+
 def delete_invoice(invoice_id: int) -> bool:
     """Delete an invoice row and its PDF. Returns False if not found."""
     row = get_invoice_by_id(invoice_id)

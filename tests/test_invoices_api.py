@@ -129,3 +129,19 @@ def test_create_rejects_invalid_input(client: TestClient, overrides: dict):
         init_db()
         assert _create(client, **overrides).status_code == 422
         assert client.get("/api/v1/invoices").json() == []
+
+
+def test_patch_moves_invoice_to_another_fiscal_month(client: TestClient):
+    with temporary_app_paths():
+        init_db()
+        url = f"/api/v1/invoices/{_create(client).json()['id']}"
+
+        assert client.patch(url, json={"fiscal_mes": "2027-01"}).json()["fiscal_mes"] == "2027-01"
+        assert client.get("/api/v1/invoices", params={"fiscal_mes": "2026-12"}).json() == []
+
+        # The month is required: it can be neither cleared nor malformed.
+        for invalid in ("", None, "01/2027"):
+            assert client.patch(url, json={"fiscal_mes": invalid}).status_code == 422
+        assert client.get("/api/v1/invoices").json()[0]["fiscal_mes"] == "2027-01"
+
+        assert client.patch("/api/v1/invoices/999", json={"fiscal_mes": "2027-01"}).status_code == 404

@@ -938,6 +938,14 @@ export async function listInvoices(fiscalMes?: string): Promise<InvoiceEntry[]> 
 	return apiJson<InvoiceEntry[]>(`/invoices${q}`);
 }
 
+export async function patchInvoiceFiscalMes(id: number, fiscalMes: string): Promise<InvoiceEntry> {
+	return apiJson<InvoiceEntry>(`/invoices/${id}`, {
+		method: 'PATCH',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ fiscal_mes: fiscalMes })
+	});
+}
+
 export async function deleteInvoice(id: number): Promise<void> {
 	await apiJson(`/invoices/${id}`, { method: 'DELETE' });
 }
