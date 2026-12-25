@@ -526,10 +526,10 @@
 				<h2 id="documents-heading" class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Documentos do mês</h2>
 				<a href="/documentos" class="text-xs text-muted-foreground hover:text-primary">Ver documentos →</a>
 			</div>
-			<ul class="grid divide-y divide-border overflow-hidden rounded-lg border border-border sm:grid-cols-2 sm:divide-y-0 lg:flex lg:flex-wrap">
+			<ul class="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-2">
 				{#each checks as item}
-					<li class="min-w-0 lg:flex-1">
-						<a href={item.href} class="flex items-center justify-between gap-3 px-4 py-3 text-sm transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+					<li class="min-w-0">
+						<a href={item.href} class="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
 							<span class="flex items-center gap-2">
 								{#if item.ok}
 									<CheckCircle2 class="h-4 w-4 text-muted-foreground/60" />
