@@ -62,6 +62,9 @@ def build_split_payload(
         cc_reserved_person_index=cc_ix,
     )
     people_by_id = {p["id"]: p["name"] for p in people}
+    # With no card bill, nubank_per_person is only the settlement between
+    # people, not money spent, so it stays out of each person's total.
+    card_due = split["nubank_per_person"] if nubank > 0 else []
     return {
         "person_ids": person_ids,
         "person_names": [people_by_id.get(pid, pid) for pid in person_ids],
@@ -80,14 +83,14 @@ def build_split_payload(
             person_ids,
             amounts,
             other_expenses,
-            split["nubank_per_person"],
+            card_due,
         ),
         "primary_person_id": PRIMARY_PERSON_ID,
         "primary_share_brl": primary_assigned_brl(
             person_ids,
             amounts,
             other_expenses,
-            split["nubank_per_person"],
+            card_due,
         ),
         "primary_pay_now_brl": primary_pay_now(
             split["nubank_per_person"],
@@ -107,11 +110,14 @@ def get_casa_summary_for_month(fiscal_mes: str) -> dict:
         pcts = normalized["pcts"]
         total = normalized["total"]
         person_ids = normalized["person_ids"]
+        # With no card bill, nubank_per_person is only the settlement between
+        # people, not money spent, so it stays out of each person's total.
+        card_due = normalized["nubank_per_person"] if normalized["nubank"] > 0 else []
         assigned = primary_assigned_brl(
             person_ids,
             normalized["amounts"],
             normalized["other_expenses"],
-            normalized["nubank_per_person"],
+            card_due,
         )
         return {
             "saved": True,

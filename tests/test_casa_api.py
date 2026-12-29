@@ -173,3 +173,43 @@ def test_casa_workspace_has_assigned_per_person(client: TestClient):
     assert r.status_code == 200
     split = r.json()["split"]
     assert len(split["assigned_per_person"]) == len(split["person_ids"])
+
+
+def test_person_total_without_cards_excludes_settlement(client: TestClient):
+    """Rael owes Fer 500 here, but that is not money Rael spent."""
+    with temporary_casa_paths():
+        payload = {
+            "fiscal_mes": "2026-08",
+            "person_ids": ["rael", "fer"],
+            "pcts": [0.6, 0.4],
+            "fixed_bills": [{"name": "Internet", "value": 100.0, "paid_by": "rael"}],
+            "other_expenses": [
+                {"description": "Mercado", "amount": 900.0, "paid_by": "fer"},
+            ],
+        }
+        save_r = client.put("/api/v1/casa/months/2026-08", json=payload)
+        assert save_r.status_code == 200
+        ws = client.get("/api/v1/casa/workspace", params={"fiscal_mes": "2026-08"})
+        fluxo = client.get("/api/v1/fluxo", params={"fiscal_mes": "2026-08"})
+    split = ws.json()["split"]
+    assert split["assigned_per_person"] == [100.0, 900.0]
+    assert split["nubank_per_person"] == [500.0, -500.0]
+    assert fluxo.json()["coverage"]["primary_share_brl"] == 100.0
+
+
+def test_person_total_with_saved_cards_includes_card_share(client: TestClient):
+    with temporary_casa_paths():
+        payload = {
+            "fiscal_mes": "2026-08",
+            "person_ids": ["rael", "fer"],
+            "pcts": [0.6, 0.4],
+            "cards": [{"name": "Nubank", "value": 2000.0}],
+            "fixed_bills": [{"name": "Aluguel", "value": 1000.0, "paid_by": "rael"}],
+            "other_expenses": [],
+        }
+        save_r = client.put("/api/v1/casa/months/2026-08", json=payload)
+        assert save_r.status_code == 200
+        ws = client.get("/api/v1/casa/workspace", params={"fiscal_mes": "2026-08"})
+        fluxo = client.get("/api/v1/fluxo", params={"fiscal_mes": "2026-08"})
+    assert ws.json()["split"]["assigned_per_person"] == [1800.0, 1200.0]
+    assert fluxo.json()["coverage"]["primary_share_brl"] == 1800.0

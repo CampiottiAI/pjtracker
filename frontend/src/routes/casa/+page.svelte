@@ -31,7 +31,7 @@
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
-	import { AlertCircle, Plus, Trash2, Users, Save } from 'lucide-svelte';
+	import { Plus, Trash2, Users, Save } from 'lucide-svelte';
 
 	let months = $state<string[]>([]);
 	let selectedMonth = $state('');
@@ -42,6 +42,8 @@
 	let people = $state<CasaPerson[]>([]);
 	let fixedBills = $state<CasaFixedBill[]>([]);
 	let otherExpenses = $state<CasaExpenseItem[]>([]);
+	// No UI for cards or the reserved slice, but old saved months hold card bills:
+	// they are loaded and sent back unchanged so re-saving does not erase them.
 	let cards = $state<CasaCreditCard[]>([]);
 	let pcts = $state<number[]>([]);
 	let personIds = $state<string[]>([]);
@@ -64,9 +66,6 @@
 	let newExpensePaidBy = $state('');
 	let newExpenseSplit = $state(true);
 
-	let newCardName = $state('');
-	let newCardValue = $state('');
-
 	function parseAmount(value: string): number | null {
 		let raw = value.trim();
 		if (!raw) return null;
@@ -77,20 +76,6 @@
 
 	function markDirty() {
 		isDirty = true;
-	}
-
-	function resolvedCcReservedPersonId(): string | null {
-		if (ccReservedAmount > 0) {
-			return ccReservedPersonId ?? personIds[0] ?? null;
-		}
-		return ccReservedPersonId;
-	}
-
-	function syncCcReservedPerson() {
-		const resolved = resolvedCcReservedPersonId();
-		if (resolved != null && ccReservedPersonId !== resolved) {
-			ccReservedPersonId = resolved;
-		}
 	}
 
 	function applyWorkspace(ws: CasaWorkspaceResponse) {
@@ -159,7 +144,6 @@
 		if (!selectedMonth || personIds.length === 0) return;
 		computing = true;
 		try {
-			syncCcReservedPerson();
 			split = await computeCasaSplit({
 				fiscal_mes: selectedMonth,
 				person_ids: personIds,
@@ -169,7 +153,7 @@
 				fixed_bills: fixedBills,
 				other_expenses: otherExpenses,
 				cc_reserved_amount: ccReservedAmount,
-				cc_reserved_person_id: resolvedCcReservedPersonId()
+				cc_reserved_person_id: ccReservedPersonId
 			});
 		} catch (e) {
 			toast.error(e instanceof ApiError ? formatApiErrorMessage(e.body) : 'Erro no acerto');
@@ -191,12 +175,6 @@
 	$effect(() => {
 		if (!selectedMonth) return;
 		void loadWorkspace();
-	});
-
-	$effect(() => {
-		void ccReservedAmount;
-		void personIds;
-		syncCcReservedPerson();
 	});
 
 	$effect(() => {
@@ -279,39 +257,6 @@
 		markDirty();
 	}
 
-	function addCard() {
-		const name = newCardName.trim();
-		const val = parseAmount(newCardValue);
-		if (!name || val === null) {
-			toast.error('Nome e valor válido obrigatórios');
-			return;
-		}
-		cards = [...cards, { name, value: val }];
-		newCardName = '';
-		newCardValue = '';
-		markDirty();
-	}
-
-	function removeCard(index: number) {
-		cards = cards.filter((_, i) => i !== index);
-		markDirty();
-	}
-
-	function updateCardName(index: number, name: string) {
-		const next = [...cards];
-		next[index] = { ...next[index], name };
-		cards = next;
-		markDirty();
-	}
-
-	function updateCardValue(index: number, raw: string) {
-		const n = Number.parseFloat(raw);
-		const next = [...cards];
-		next[index] = { ...next[index], value: Number.isFinite(n) && n >= 0 ? n : 0 };
-		cards = next;
-		markDirty();
-	}
-
 	function parsePctInput(raw: string): number | null {
 		const normalized = raw.trim().replace(',', '.');
 		if (!normalized) return null;
@@ -352,7 +297,6 @@
 		if (!selectedMonth) return;
 		saving = true;
 		try {
-			syncCcReservedPerson();
 			await persistFixedBills();
 			await saveCasaMonth(selectedMonth, {
 				fiscal_mes: selectedMonth,
@@ -363,7 +307,7 @@
 				fixed_bills: fixedBills,
 				other_expenses: otherExpenses,
 				cc_reserved_amount: ccReservedAmount,
-				cc_reserved_person_id: resolvedCcReservedPersonId()
+				cc_reserved_person_id: ccReservedPersonId
 			});
 			isSaved = true;
 			isDirty = false;
@@ -404,10 +348,17 @@
 	const pctSum = $derived(pcts.reduce((a, b) => a + b, 0));
 	const pctValid = $derived(Math.abs(pctSum - 1) < 0.01);
 	const cardsTotal = $derived(cards.reduce((a, c) => a + c.value, 0));
+	const totalAll = $derived(
+		(split?.total ?? 0) +
+			(split?.other_expenses ?? [])
+				.filter((e) => e.split === false)
+				.reduce((a, e) => a + e.amount, 0)
+	);
+	const totalToSplit = $derived((split?.total ?? 0) - (split?.cc_reserved_amount ?? 0));
 </script>
 
 <div class="space-y-6">
-	<PageHeader title="Casa" description="Contas da casa, cartão e acerto entre pessoas.">
+	<PageHeader title="Casa" description="Contas da casa e acerto entre pessoas.">
 		{#snippet actions()}
 			<Button variant="outline" onclick={() => (peopleDialogOpen = true)}>
 				<Users class="h-4 w-4" />
@@ -620,118 +571,6 @@
 						</div>
 					</Card.Content>
 				</Card.Root>
-
-				<Card.Root>
-					<Card.Header>
-						<Card.Title class="text-base">Cartões</Card.Title>
-						<Card.Description>Faturas do mês — um cartão por nome e valor.</Card.Description>
-					</Card.Header>
-					<Card.Content class="space-y-4">
-						<div class="rounded-lg border border-border">
-							<Table.Table>
-								<Table.TableHeader>
-									<Table.TableRow>
-										<Table.TableHead>Nome</Table.TableHead>
-										<Table.TableHead class="text-right">Valor</Table.TableHead>
-										<Table.TableHead class="w-12"></Table.TableHead>
-									</Table.TableRow>
-								</Table.TableHeader>
-								<Table.TableBody>
-									{#each cards as card, i}
-										<Table.TableRow>
-											<Table.TableCell>
-												<Input
-													value={card.name}
-													aria-label={`Nome do cartão ${i + 1}`}
-													oninput={(e) =>
-														updateCardName(i, (e.currentTarget as HTMLInputElement).value)}
-												/>
-											</Table.TableCell>
-											<Table.TableCell class="text-right">
-												<input
-													type="number"
-													min="0"
-													step="0.01"
-													class="flex h-9 w-full rounded-md border border-input bg-inset px-3 py-1 text-sm tabular-nums"
-													value={card.value}
-													aria-label={`Valor do cartão ${card.name || i + 1}`}
-													oninput={(e) =>
-														updateCardValue(i, (e.currentTarget as HTMLInputElement).value)}
-												/>
-											</Table.TableCell>
-											<Table.TableCell>
-												<Button
-													variant="ghost"
-													size="icon"
-													class="h-8 w-8"
-													onclick={() => removeCard(i)}
-												>
-													<Trash2 class="h-4 w-4" />
-												</Button>
-											</Table.TableCell>
-										</Table.TableRow>
-									{:else}
-										<Table.TableRow>
-											<Table.TableCell colspan={3} class="text-center text-muted-foreground">
-												Nenhum cartão.
-											</Table.TableCell>
-										</Table.TableRow>
-									{/each}
-								</Table.TableBody>
-							</Table.Table>
-						</div>
-						<div class="grid gap-2 sm:grid-cols-3">
-							<Input placeholder="Nome (ex. Nubank)" bind:value={newCardName} />
-							<Input placeholder="Valor" bind:value={newCardValue} inputmode="decimal" />
-							<Button variant="outline" onclick={addCard}>
-								<Plus class="h-4 w-4" />
-								Adicionar
-							</Button>
-						</div>
-						{#if cards.length > 0}
-							<p class="text-sm text-muted-foreground">
-								Total das faturas {formatBrl(cardsTotal)}
-							</p>
-						{/if}
-						<div class="grid gap-4 sm:grid-cols-2">
-							<div class="space-y-2">
-								<label for="cc-reserved" class="text-sm font-medium">Fatia exclusiva (R$)</label>
-								<input
-									id="cc-reserved"
-									type="number"
-									min="0"
-									step="50"
-									class="flex h-9 w-full rounded-md border border-input bg-inset px-3 py-1 text-sm"
-									value={ccReservedAmount}
-									oninput={(e) => {
-										ccReservedAmount =
-											Number((e.currentTarget as HTMLInputElement).value) || 0;
-										syncCcReservedPerson();
-										markDirty();
-									}}
-								/>
-							</div>
-						</div>
-						{#if ccReservedAmount > 0}
-							<div class="space-y-2">
-								<label for="cc-owner" class="text-sm font-medium">Quem paga a fatia exclusiva</label>
-								<select
-									id="cc-owner"
-									class="flex h-9 w-full rounded-md border border-input bg-inset px-2 text-sm"
-									value={resolvedCcReservedPersonId() ?? ''}
-									onchange={(e) => {
-										ccReservedPersonId = (e.currentTarget as HTMLSelectElement).value;
-										markDirty();
-									}}
-								>
-									{#each personIds as pid}
-										<option value={pid}>{personName(pid)}</option>
-									{/each}
-								</select>
-							</div>
-						{/if}
-					</Card.Content>
-				</Card.Root>
 			</div>
 
 			<div class="lg:sticky lg:top-20 lg:self-start space-y-4">
@@ -804,29 +643,49 @@
 						{/if}
 
 						{#if split}
-							<div class="space-y-2 border-t border-border pt-3">
-								<p class="text-sm text-muted-foreground">
-									Total {formatBrl(split.total)}
-								</p>
-								{#each split.person_names as name, i}
-									<div class="flex justify-between text-sm font-medium">
-										<span>{name} total</span>
-										<span class="tabular-nums">{formatBrl(split.assigned_per_person[i])}</span>
+							<div class="space-y-3 border-t border-border pt-3 text-sm tabular-nums">
+								<dl class="space-y-1">
+									<div class="flex justify-between gap-3 font-medium">
+										<dt>Total</dt>
+										<dd>{formatBrl(totalAll)}</dd>
 									</div>
-								{/each}
-								{#each split.person_names as name, i}
-									<div class="flex justify-between text-sm">
-										<span>{name} no cartão</span>
-										<span class="tabular-nums font-medium">
-											{formatBrl(split.nubank_per_person[i])}
-										</span>
+									<div class="flex justify-between gap-3">
+										<dt>Total a dividir</dt>
+										<dd>{formatBrl(totalToSplit)}</dd>
 									</div>
-									{#if split.reimbursements[i] > 0}
-										<div class="flex items-center gap-1 text-xs text-warning">
-											<AlertCircle class="h-3 w-3" />
-											Reembolso {formatBrl(split.reimbursements[i])}
+									{#if split.nubank > 0}
+										<div class="flex justify-between gap-3 text-muted-foreground">
+											<dt>Inclui cartões</dt>
+											<dd>{formatBrl(split.nubank)}</dd>
 										</div>
 									{/if}
+								</dl>
+								{#each split.person_names as name, i}
+									<dl class="space-y-1 border-t border-border pt-3">
+										<div class="flex justify-between gap-3 text-base font-semibold">
+											<dt>Total {name}</dt>
+											<dd>{formatBrl(split.assigned_per_person[i])}</dd>
+										</div>
+										<div class="flex justify-between gap-3 text-muted-foreground">
+											<dt>Total {name} a dividir</dt>
+											<dd>{formatBrl(split.amounts[i])}</dd>
+										</div>
+										<div class="flex justify-between gap-3 text-muted-foreground">
+											<dt>Parte de {name} ({formatPctLabel(split.pcts[i])}%)</dt>
+											<dd>{formatBrl(split.pcts[i] * totalToSplit)}</dd>
+										</div>
+										{#if split.nubank_per_person[i] > 0.005}
+											<div class="flex justify-between gap-3 font-medium">
+												<dt>{name} paga</dt>
+												<dd>{formatBrl(split.nubank_per_person[i])}</dd>
+											</div>
+										{:else if split.reimbursements[i] > 0.005}
+											<div class="flex justify-between gap-3 font-medium text-warning">
+												<dt>{name} recebe</dt>
+												<dd>{formatBrl(split.reimbursements[i])}</dd>
+											</div>
+										{/if}
+									</dl>
 								{/each}
 							</div>
 						{/if}

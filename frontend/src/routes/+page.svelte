@@ -479,6 +479,10 @@
 						<dd class="text-base font-medium tabular-nums">{formatBrl(fluxo.coverage.saques_brl)}</dd>
 					</div>
 					<div class="space-y-0.5">
+						<dt class="text-xs text-muted-foreground">Falta para {formatBrl(ceilingBrl)}</dt>
+						<dd class="text-base font-medium tabular-nums">{formatBrl(activeSummary.remaining_brl)}</dd>
+					</div>
+					<div class="space-y-0.5">
 						<dt class="text-xs text-muted-foreground">Sobra</dt>
 						<dd class={cn('text-base font-medium tabular-nums', incomeLeftover < 0 ? 'text-destructive-foreground' : 'text-foreground')}>
 							{formatBrl(incomeLeftover)}
@@ -498,7 +502,7 @@
 				<div class="relative h-1.5 overflow-hidden rounded-full bg-muted" role="img" aria-label={`Saques ${formatBrl(fluxo.coverage.saques_brl)} de um teto de ${formatBrl(ceilingBrl)}`}>
 					<div class={cn('absolute inset-y-0 left-0 rounded-full transition-all', withdrawProgressFillClass)} style={`width: ${saquesPct}%`}></div>
 					{#if casaNeedPct > 0 && casaNeedPct < 100}
-						<div class="absolute inset-y-0 w-0.5 bg-foreground/80" style={`left: ${casaNeedPct}%`} title="Seu gasto na casa"></div>
+						<div class="absolute inset-y-0 w-0.5 bg-foreground/80" style={`left: ${casaNeedPct}%`} title="Seus gastos"></div>
 					{/if}
 					{#if incomePct > 0 && incomePct < 100}
 						<div class="absolute inset-y-0 w-px bg-foreground/40" style={`left: ${incomePct}%`} title="Receita"></div>
@@ -513,7 +517,7 @@
 					<div class="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
 						<span class="flex items-center gap-1.5">
 							<span class="h-2 w-2 rounded-full bg-foreground/80"></span>
-							Seu gasto na casa {formatBrl(fluxo.coverage.primary_share_brl)}
+							Seus gastos {formatBrl(fluxo.coverage.primary_share_brl)}
 						</span>
 						<span class={saqueLeftover.class}>{saqueLeftover.text}</span>
 					</div>
@@ -612,7 +616,7 @@
 							{:else if withdrawItems.length === 0}
 								<Table.TableRow>
 									<Table.TableCell colspan={4} class="text-center text-muted-foreground">
-										Nenhum saque. Seu gasto é {formatBrl(fluxo.coverage.primary_share_brl)}.
+										Nenhum saque. Seus gastos são {formatBrl(fluxo.coverage.primary_share_brl)}.
 									</Table.TableCell>
 								</Table.TableRow>
 							{:else}
