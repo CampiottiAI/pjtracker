@@ -31,6 +31,7 @@ from pjtracker.app import (
     save_nf_image,
     save_pdf,
 )
+from pjtracker.casa import storage as casa_storage
 from pjtracker.parsers.boleto_parser import BoletoParsed, ReceiptParsed
 from pjtracker.parsers.darf_parser import DarfParsed
 from pjtracker.parsers.nf_parser import NFParsed
@@ -43,11 +44,19 @@ def temporary_app_paths():
         original_db_path = app_module.DB_PATH
         original_pdf_dir = app_module.PDF_DIR
         original_images_dir = app_module.IMAGES_DIR
+        casa_dir = root / "data" / "casa"
+        casa_paths = {
+            "CASA_DATA_DIR": casa_dir,
+            "HISTORY_PATH": casa_dir / "bills_history.json",
+            "FIXED_BILLS_PATH": casa_dir / "fixed_bills.json",
+            "PEOPLE_PATH": casa_dir / "people.json",
+        }
         app_module.DB_PATH = root / "pjtracker.db"
         app_module.PDF_DIR = root / "pdfs"
         app_module.IMAGES_DIR = root / "images"
         try:
-            yield root
+            with patch.multiple(casa_storage, **casa_paths):
+                yield root
         finally:
             app_module.DB_PATH = original_db_path
             app_module.PDF_DIR = original_pdf_dir
