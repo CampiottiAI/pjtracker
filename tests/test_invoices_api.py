@@ -12,6 +12,7 @@ from pjtracker.api.main import app
 from pjtracker.app import init_db
 from pjtracker.llm_extraction import InvoiceExtraida, LLMExtractionResult
 from pjtracker.parsers.invoice_parser import InvoiceParsed, parse_invoice_pdf
+from pjtracker.parsers.nf_parser import NFParsed
 from test_api import temporary_app_paths
 
 PDF = ("invoice.pdf", b"%PDF-1.4 invoice", "application/pdf")
@@ -34,6 +35,25 @@ def _create(client: TestClient, **overrides):
         **overrides,
     }
     return client.post("/api/v1/invoices", files={"file": PDF}, data=data)
+
+
+def _create_nf(client: TestClient, code: str, fiscal_mes: str, invoice_id: int | None = None):
+    parsed = NFParsed(
+        company="Prediktive LLC",
+        usd=9130.0,
+        rate=5.0,
+        spread=0.3,
+        spread_was_default=False,
+        nf_date="05/01/2027 10:00:00",
+        verification_code=code,
+        payment_via=None,
+        source="test",
+    )
+    data = {"fiscal_mes": fiscal_mes}
+    if invoice_id is not None:
+        data["invoice_id"] = str(invoice_id)
+    with patch("pjtracker.api.routers.nfs.parse_nf_pdf", return_value=parsed):
+        return client.post("/api/v1/nfs", files={"file": PDF}, data=data)
 
 
 def test_preview_create_list_download_and_delete(client: TestClient):
@@ -145,3 +165,42 @@ def test_patch_moves_invoice_to_another_fiscal_month(client: TestClient):
         assert client.get("/api/v1/invoices").json()[0]["fiscal_mes"] == "2027-01"
 
         assert client.patch("/api/v1/invoices/999", json={"fiscal_mes": "2027-01"}).status_code == 404
+
+
+def test_nf_links_to_one_free_invoice_from_the_previous_month(client: TestClient):
+    with temporary_app_paths():
+        init_db()
+        december = _create(client).json()["id"]
+        january = _create(client, fiscal_mes="2027-01").json()["id"]
+
+        created = _create_nf(client, "A", "2027-01", december)
+        assert created.status_code == 200, created.text
+        nf = created.json()
+        assert nf["invoice_id"] == december
+        assert client.get("/api/v1/invoices", params={"fiscal_mes": "2026-12"}).json()[0]["nf_id"] == nf["id"]
+
+        # Same month as the NF, then an invoice that already has an NF. Neither saves the NF.
+        assert _create_nf(client, "B", "2027-01", january).status_code == 422
+        assert _create_nf(client, "B", "2027-01", december).status_code == 409
+        assert len(client.get("/api/v1/nfs").json()) == 1
+
+        # The same rules apply when linking a saved NF.
+        other = _create_nf(client, "B", "2027-01").json()
+        link = f"/api/v1/nfs/{other['id']}/invoice"
+        assert client.patch(link, json={"invoice_id": january}).status_code == 422
+        assert client.patch(link, json={"invoice_id": december}).status_code == 409
+
+        # Deleting the invoice keeps the NF and removes the link.
+        assert client.delete(f"/api/v1/invoices/{december}").status_code == 204
+        assert client.get(f"/api/v1/nfs/{nf['id']}").json()["invoice_id"] is None
+
+
+@pytest.mark.parametrize(("fiscal_mes", "required"), [("2026-12", 2), ("2027-01", 3)])
+def test_third_nf_required_from_january_2027(client: TestClient, fiscal_mes: str, required: int):
+    with temporary_app_paths():
+        init_db()
+        for count in range(1, required + 1):
+            assert _create_nf(client, str(count), fiscal_mes).status_code == 200
+            month = client.get(f"/api/v1/fiscal-months/{fiscal_mes}/completeness").json()
+            assert (month["nfs_count"], month["nfs_required"]) == (count, required)
+            assert month["nfs_ok"] is (count == required)

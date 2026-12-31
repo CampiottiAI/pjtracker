@@ -17,7 +17,7 @@ The real pain points:
    barcode that should match the original document. Verifying this manually is tedious.
 
 3. **There's no single place to see what's done and what's missing.** Each fiscal month
-   requires a specific set of documents (at least 2 NFs, 1 boleto with receipt, 1 DARF with
+   requires a specific set of documents (at least 2 NFs (3 from 2027-01), 1 boleto with receipt, 1 DARF with
    receipt, 1 bank statement with caixinha). Without a tracker, you rely on memory or
    spreadsheets.
 

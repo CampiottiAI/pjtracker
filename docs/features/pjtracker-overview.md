@@ -30,7 +30,7 @@ Terms used below:
    On a duplicate the file is deleted and the API returns **409** with `code` such as `duplicate_nf` ([errors.py](src/pjtracker/api/errors.py)).
 5. **Receipt matching** (boletos, DARFs, IRPJ/CSLL). A receipt image is parsed for its barcode. The digits are compared with the document's barcode and `receipt_match_status` becomes `match` or `mismatch` ([boletos.py:28-31,141-153](src/pjtracker/api/routers/boletos.py)). `GET /boletos/{id}/barcode-diff` returns a text diff for mismatches.
 6. **Completeness.** `month_completeness()` ([services/fiscal_months.py:61](src/pjtracker/api/services/fiscal_months.py)) counts documents per fiscal month. A month is complete when it has:
-   - at least 2 NFs;
+   - at least 2 NFs (3 from 2027-01);
    - 1 boleto with a receipt;
    - 1 DARF with a receipt;
    - 1 extrato with a caixinha;

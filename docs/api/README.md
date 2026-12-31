@@ -277,6 +277,7 @@ Form fields:
 - `images`: optional repeated file field
 - `spread`: optional calculation override, a finite percentage from 0 to 100
   (e.g. `0.3` means 0.3%). If omitted, uses the spread extracted from the PDF.
+- `invoice_id`: optional invoice to link (rules under "Invoice link")
 
 Important frontend detail:
 
@@ -308,6 +309,7 @@ Saved NF rows include fields like:
 - `payment_via`
 - `pdf_path`
 - `fiscal_mes`
+- `invoice_id` (null when not linked)
 - `created_at`
 
 Routes:
@@ -323,6 +325,17 @@ Filters:
 Behavior note:
 
 - if `fiscal_mes` is present, the backend uses that filter path instead of the date range path
+
+### Invoice link
+
+An NF can be linked to one invoice from the month before its `fiscal_mes`: the
+January 2027 NF links to the December 2026 invoice. Each invoice links to one NF.
+
+`PATCH /nfs/{nf_id}/invoice` accepts JSON `{ "invoice_id": 1 }`, or `null` to
+unlink, and returns the updated NF row. Errors: 404 (NF or invoice not found),
+422 (invoice from another month), 409 `invoice_already_linked`. Invoice rows
+show the linked NF as `nf_id`. Deleting an invoice unlinks its NF. Changing a
+fiscal month later keeps the link. The link does not affect completeness.
 
 ### Calculation spread
 
@@ -712,6 +725,7 @@ Response fields:
 
 - `fiscal_mes`
 - `nfs_count`
+- `nfs_required` (2; 3 from `2027-01` on)
 - `nfs_ok`
 - `boletos_with_receipt_count`
 - `boletos_ok`

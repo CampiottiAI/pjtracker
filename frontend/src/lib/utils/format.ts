@@ -22,6 +22,12 @@ export function formatFiscalMes(value: string | null | undefined): string {
 	return `${name} ${year}`;
 }
 
+/** "2027-01" -> "2026-12" */
+export function previousFiscalMes(value: string): string {
+	const [year, month] = value.split('-').map(Number);
+	return month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, '0')}`;
+}
+
 /** Format a number as BRL currency. */
 export function formatBrl(value: number | null | undefined): string {
 	if (value == null) return '\u2014';

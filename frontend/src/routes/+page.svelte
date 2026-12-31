@@ -340,7 +340,7 @@
 						icon: FileText,
 						count: fluxo.completeness.nfs_count,
 						ok: fluxo.completeness.nfs_ok,
-						required: 2,
+						required: fluxo.completeness.nfs_required,
 						href: `/nfs?fiscal_mes=${selectedMonth}`
 					},
 					{

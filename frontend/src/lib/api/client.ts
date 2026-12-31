@@ -190,11 +190,12 @@ export async function nfParsePreview(file: File): Promise<NfPreview> {
 	return apiForm<NfPreview>('/nfs/parse-preview', form);
 }
 
-export async function createNf(file: File, fiscalMes: string, images?: File[], spread?: number): Promise<NfEntry> {
+export async function createNf(file: File, fiscalMes: string, images?: File[], spread?: number, invoiceId?: number | null): Promise<NfEntry> {
 	const form = new FormData();
 	form.append('file', file);
 	form.append('fiscal_mes', fiscalMes);
 	if (spread !== undefined) form.append('spread', String(spread));
+	if (invoiceId != null) form.append('invoice_id', String(invoiceId));
 	if (images) images.forEach((img) => form.append('images', img));
 	return apiForm<NfEntry>('/nfs', form);
 }
@@ -229,6 +230,14 @@ export async function patchNfSpread(id: number, spread: number): Promise<NfEntry
 		method: 'PATCH',
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ spread })
+	});
+}
+
+export async function patchNfInvoice(id: number, invoiceId: number | null): Promise<NfEntry> {
+	return apiJson<NfEntry>(`/nfs/${id}/invoice`, {
+		method: 'PATCH',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ invoice_id: invoiceId })
 	});
 }
 

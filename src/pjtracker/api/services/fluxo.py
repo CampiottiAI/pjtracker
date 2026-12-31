@@ -39,7 +39,7 @@ def _extrato_saldo_final(fiscal_mes: str) -> tuple[float | None, bool]:
 def _completeness_missing_count(completeness: dict) -> int:
     missing = 0
     if not completeness.get("nfs_ok"):
-        missing += max(0, 2 - completeness.get("nfs_count", 0))
+        missing += max(0, completeness["nfs_required"] - completeness["nfs_count"])
     if not completeness.get("boletos_ok"):
         missing += 1
     if not completeness.get("darfs_ok"):

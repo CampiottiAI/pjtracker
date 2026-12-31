@@ -20,7 +20,6 @@ from pjtracker.app import (
 )
 from pjtracker.casa.storage import list_saved_fiscal_meses
 
-REQUIRED_NFS = 2
 REQUIRED_BOLETO_WITH_RECEIPT = 1
 REQUIRED_DARF_WITH_RECEIPT = 1
 REQUIRED_IRPJ_CSLL_WITH_RECEIPT = 1
@@ -28,6 +27,8 @@ REQUIRED_EXTRATO_COM_CAIXINHA = 1
 REQUIRED_INVOICES = 1
 # Invoices are tracked from this month on; earlier months show them but do not need them.
 INVOICES_REQUIRED_FROM = "2026-12"
+# From this month on there is a third NF, for the invoice sent in the previous month.
+THREE_NFS_REQUIRED_FROM = "2027-01"
 QUARTER_ENDING_MONTHS = {"03", "06", "09", "12"}
 
 
@@ -36,6 +37,10 @@ def is_irpj_csll_required(fiscal_mes: str) -> bool:
     if len(parts) != 2:
         return False
     return parts[1] in QUARTER_ENDING_MONTHS
+
+
+def required_nfs(fiscal_mes: str) -> int:
+    return 3 if fiscal_mes >= THREE_NFS_REQUIRED_FROM else 2
 
 
 def is_invoice_required(fiscal_mes: str) -> bool:
@@ -76,6 +81,7 @@ def collect_fiscal_months() -> list[str]:
 
 def month_completeness(fm: str) -> dict:
     nfs = get_nf_entries(fiscal_mes=fm)
+    nfs_required = required_nfs(fm)
     boletos = get_boletos(fiscal_mes=fm)
     boletos_with_receipt = [b for b in boletos if b.get("receipt_path")]
     darfs = get_darfs(fiscal_mes=fm)
@@ -93,7 +99,8 @@ def month_completeness(fm: str) -> dict:
     return {
         "fiscal_mes": fm,
         "nfs_count": len(nfs),
-        "nfs_ok": len(nfs) >= REQUIRED_NFS,
+        "nfs_required": nfs_required,
+        "nfs_ok": len(nfs) >= nfs_required,
         "boletos_with_receipt_count": len(boletos_with_receipt),
         "boletos_ok": len(boletos_with_receipt) >= REQUIRED_BOLETO_WITH_RECEIPT,
         "darfs_with_receipt_count": len(darfs_with_receipt),
@@ -113,7 +120,7 @@ def month_completeness(fm: str) -> dict:
         "invoice_required": invoice_required,
         "invoices_ok": invoices_ok,
         "month_complete": (
-            len(nfs) >= REQUIRED_NFS
+            len(nfs) >= nfs_required
             and len(boletos_with_receipt) >= REQUIRED_BOLETO_WITH_RECEIPT
             and len(darfs_with_receipt) >= REQUIRED_DARF_WITH_RECEIPT
             and (

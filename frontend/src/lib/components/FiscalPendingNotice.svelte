@@ -39,7 +39,7 @@
 
 	function missingDocuments(month: CompletenessResponse) {
 		return [
-			{ missing: !month.nfs_ok, label: `NFs (${month.nfs_count}/2)`, path: '/nfs' },
+			{ missing: !month.nfs_ok, label: `NFs (${month.nfs_count}/${month.nfs_required})`, path: '/nfs' },
 			{ missing: !month.boletos_ok, label: 'Boleto com recibo', path: '/boletos' },
 			{ missing: !month.darfs_ok, label: 'DARF com recibo', path: '/darfs' },
 			{ missing: month.irpj_csll_required && !month.irpj_csll_ok, label: 'IRPJ/CSLL com recibo', path: '/irpj-csll' },

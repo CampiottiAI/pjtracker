@@ -48,6 +48,8 @@ export type NfEntry = {
 	payment_via: string | null;
 	pdf_path: string | null;
 	fiscal_mes: string | null;
+	/** Linked invoice, from the month before fiscal_mes. */
+	invoice_id: number | null;
 	created_at: string;
 };
 
@@ -208,6 +210,8 @@ export type CreateFiscalMonthResponse = {
 export type CompletenessResponse = {
 	fiscal_mes: string;
 	nfs_count: number;
+	/** 2 per month; 3 from 2027-01 on. */
+	nfs_required: number;
 	nfs_ok: boolean;
 	boletos_with_receipt_count: number;
 	boletos_ok: boolean;
@@ -568,6 +572,8 @@ export type InvoiceEntry = {
 	quantity: number;
 	unit_price_usd: number;
 	subtotal_usd: number;
+	/** NF linked to this invoice. */
+	nf_id: number | null;
 	created_at: string;
 };
 

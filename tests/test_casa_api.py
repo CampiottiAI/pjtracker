@@ -2,37 +2,22 @@
 
 from __future__ import annotations
 
-import tempfile
 from contextlib import contextmanager
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from pjtracker.api.main import app
+from pjtracker.app import init_db
 import pjtracker.casa.storage as casa_storage
+from test_api import temporary_app_paths
 
 
 @contextmanager
 def temporary_casa_paths():
-    with tempfile.TemporaryDirectory() as tmpdir:
-        root = Path(tmpdir)
-        casa_dir = root / "casa"
-        original_dir = casa_storage.CASA_DATA_DIR
-        original_history = casa_storage.HISTORY_PATH
-        original_fixed = casa_storage.FIXED_BILLS_PATH
-        original_people = casa_storage.PEOPLE_PATH
-        casa_storage.CASA_DATA_DIR = casa_dir
-        casa_storage.HISTORY_PATH = casa_dir / "bills_history.json"
-        casa_storage.FIXED_BILLS_PATH = casa_dir / "fixed_bills.json"
-        casa_storage.PEOPLE_PATH = casa_dir / "people.json"
-        try:
-            yield casa_dir
-        finally:
-            casa_storage.CASA_DATA_DIR = original_dir
-            casa_storage.HISTORY_PATH = original_history
-            casa_storage.FIXED_BILLS_PATH = original_fixed
-            casa_storage.PEOPLE_PATH = original_people
+    with temporary_app_paths() as root:
+        init_db()
+        yield root / "data" / "casa"
 
 
 @pytest.fixture

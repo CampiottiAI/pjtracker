@@ -184,7 +184,7 @@ Source: [`src/pjtracker/streamlit/pages/7_Mês_Fiscal.py`](../../src/pjtracker/s
 
 | Rule | Value |
 |------|--------|
-| `REQUIRED_NFS` | 2 |
+| `required_nfs()` | 2 (3 from 2027-01) |
 | `REQUIRED_BOLETO_WITH_RECEIPT` | 1 |
 | `REQUIRED_DARF_WITH_RECEIPT` | 1 |
 | `REQUIRED_EXTRATO_COM_CAIXINHA` | 1 |

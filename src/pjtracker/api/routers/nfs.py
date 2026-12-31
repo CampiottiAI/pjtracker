@@ -10,11 +10,13 @@ from fastapi.responses import FileResponse
 
 from pjtracker.api.errors import conflict
 from pjtracker.api.schemas.common import FISCAL_MES_REGEX, PatchFiscalMes
-from pjtracker.api.schemas.nfs import PatchNfSpread
+from pjtracker.api.schemas.nfs import PatchNfInvoice, PatchNfSpread
 from pjtracker.api.services.paths import project_root, resolve_stored_path
+from pjtracker.api.services.withdraws import previous_fiscal_mes
 from pjtracker.app import (
     delete_nf,
     delete_nf_image,
+    get_invoice_by_id,
     get_nf_by_id,
     get_nf_entries,
     get_nf_images,
@@ -23,6 +25,7 @@ from pjtracker.app import (
     save_nf_image,
     save_pdf,
     update_nf_fiscal_mes,
+    update_nf_invoice,
     update_nf_pdf,
     update_nf_spread,
 )
@@ -33,6 +36,24 @@ router = APIRouter(prefix="/nfs", tags=["nfs"])
 
 def _nf_to_json(row: dict) -> dict:
     return dict(row)
+
+
+def _check_invoice_link(invoice_id: int, nf_fiscal_mes: str | None, nf_id: int | None = None) -> None:
+    """An NF links to one free invoice from the month before the NF's fiscal month."""
+    invoice = get_invoice_by_id(invoice_id)
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    if not nf_fiscal_mes or invoice["fiscal_mes"] != previous_fiscal_mes(nf_fiscal_mes):
+        raise HTTPException(
+            status_code=422,
+            detail="The invoice must be from the month before the NF's fiscal_mes",
+        )
+    if invoice["nf_id"] not in (None, nf_id):
+        raise conflict(
+            "invoice_already_linked",
+            "This invoice is already linked to another NF.",
+            existing_id=invoice["nf_id"],
+        )
 
 
 @router.post("/parse-preview")
@@ -70,10 +91,13 @@ async def create_nf(
     fiscal_mes: str = Form(..., description="YYYY-MM"),
     images: list[UploadFile] | None = File(None),
     spread: float | None = Form(None, ge=0, le=100, allow_inf_nan=False),
+    invoice_id: int | None = Form(None, description="Invoice from the previous month"),
 ) -> dict:
     fm = fiscal_mes.strip()
     if not FISCAL_MES_REGEX.match(fm):
         raise HTTPException(status_code=422, detail="fiscal_mes must be YYYY-MM")
+    if invoice_id is not None:
+        _check_invoice_link(invoice_id, fm)
 
     pdf_bytes = await file.read()
     if not pdf_bytes:
@@ -112,6 +136,8 @@ async def create_nf(
             "A nota fiscal with the same date, verification code, and USD already exists.",
             existing_id=nf_id,
         )
+    if invoice_id is not None:
+        update_nf_invoice(nf_id, invoice_id)
 
     root = project_root()
     upload_list = images if images else []
@@ -169,6 +195,19 @@ def patch_nf_spread(nf_id: int, body: PatchNfSpread) -> dict:
         raise HTTPException(status_code=404, detail="NF not found")
     brl = compute_brl(row["usd"], row["rate"], body.spread)
     update_nf_spread(nf_id, body.spread, brl.brl_no_spread, brl.brl_with_spread)
+    updated = get_nf_by_id(nf_id)
+    assert updated
+    return _nf_to_json(updated)
+
+
+@router.patch("/{nf_id}/invoice")
+def patch_nf_invoice(nf_id: int, body: PatchNfInvoice) -> dict:
+    row = get_nf_by_id(nf_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="NF not found")
+    if body.invoice_id is not None:
+        _check_invoice_link(body.invoice_id, row["fiscal_mes"], nf_id)
+    update_nf_invoice(nf_id, body.invoice_id)
     updated = get_nf_by_id(nf_id)
     assert updated
     return _nf_to_json(updated)

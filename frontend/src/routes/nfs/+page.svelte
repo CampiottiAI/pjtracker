@@ -10,6 +10,8 @@
 		deleteNf,
 		patchNfFiscalMes,
 		patchNfSpread,
+		patchNfInvoice,
+		listInvoices,
 		nfParsePreview,
 		createNf,
 		getNf,
@@ -20,7 +22,7 @@
 		downloadBlob,
 		triggerDownload
 	} from '$lib/api/client.js';
-	import type { NfEntry, NfPreview, NfImage } from '$lib/api/types.js';
+	import type { InvoiceEntry, NfEntry, NfPreview, NfImage } from '$lib/api/types.js';
 	import {
 		formatFiscalMes,
 		formatUsd,
@@ -31,6 +33,7 @@
 	} from '$lib/utils/format.js';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import FiscalMonthPicker from '$lib/components/FiscalMonthPicker.svelte';
+	import InvoiceLinkSelect from '$lib/components/InvoiceLinkSelect.svelte';
 	import FileDropZone from '$lib/components/FileDropZone.svelte';
 	import UploadActions from '$lib/components/UploadActions.svelte';
 	import UploadSteps from '$lib/components/UploadSteps.svelte';
@@ -63,6 +66,7 @@
 
 	let nfs = $state<NfEntry[]>([]);
 	let months = $state<string[]>([]);
+	let invoices = $state<InvoiceEntry[]>([]);
 	let loading = $state(true);
 	let filterMonth = $state('');
 	let filterDateFrom = $state('');
@@ -75,6 +79,7 @@
 	let uploadPreviewing = $state(false);
 	let uploadPreview = $state<NfPreview | null>(null);
 	let uploadFiscalMes = $state('');
+	let uploadInvoiceId = $state<number | null>(null);
 	let uploadSaving = $state(false);
 	let uploadSpread = $state('');
 	const uploadSpreadValid = $derived(validSpread(uploadSpread));
@@ -90,6 +95,8 @@
 	let detailImages = $state<NfImage[]>([]);
 	let detailSpread = $state('');
 	let savingSpread = $state(false);
+	let detailInvoiceId = $state<number | null>(null);
+	let savingInvoice = $state(false);
 
 	function validSpread(value: string): boolean {
 		return String(value).trim() !== '' && Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 100;
@@ -144,7 +151,7 @@
 				if (filterDateFrom) params.date_from = filterDateFrom;
 				if (filterDateTo) params.date_to = filterDateTo;
 			}
-			nfs = await listNfs(params);
+			[nfs, invoices] = await Promise.all([listNfs(params), listInvoices()]);
 		} catch (e) {
 			toast.error(e instanceof ApiError ? formatApiErrorMessage(e.body) : 'Falha ao carregar notas fiscais');
 		} finally {
@@ -157,6 +164,12 @@
 		void filterDateFrom;
 		void filterDateTo;
 		loadNfs();
+	});
+
+	// The invoice options depend on the NF's month, so a new month clears the choice.
+	$effect(() => {
+		void uploadFiscalMes;
+		uploadInvoiceId = null;
 	});
 
 	// ---------------------------------------------------------------------------
@@ -204,6 +217,7 @@
 		uploadPreviewing = false;
 		uploadPreview = null;
 		uploadFiscalMes = '';
+		uploadInvoiceId = null;
 		uploadSpread = '';
 		uploadSaving = false;
 	}
@@ -242,7 +256,7 @@
 		}
 		uploadSaving = true;
 		try {
-			await createNf(uploadFile, uploadFiscalMes, uploadImages.length > 0 ? uploadImages : undefined, Number(uploadSpread));
+			await createNf(uploadFile, uploadFiscalMes, uploadImages.length > 0 ? uploadImages : undefined, Number(uploadSpread), uploadInvoiceId);
 			toast.success('NF salva');
 			uploadOpen = false;
 			resetUpload();
@@ -261,6 +275,7 @@
 	async function openDetail(nf: NfEntry) {
 		detailNf = nf;
 		detailSpread = String(nf.spread);
+		detailInvoiceId = nf.invoice_id;
 		detailImages = [];
 		replacingPdf = false;
 		addingImages = false;
@@ -288,6 +303,22 @@
 			toast.error(e instanceof ApiError ? formatApiErrorMessage(e.body) : 'Falha ao atualizar spread');
 		} finally {
 			savingSpread = false;
+		}
+	}
+
+	async function saveInvoiceLink() {
+		if (!detailNf) return;
+		const nfId = detailNf.id;
+		savingInvoice = true;
+		try {
+			const updated = await patchNfInvoice(nfId, detailInvoiceId);
+			if (detailNf?.id === nfId) detailNf = updated;
+			toast.success(updated.invoice_id == null ? 'Invoice desvinculada' : 'Invoice vinculada');
+			await loadNfs();
+		} catch (e) {
+			toast.error(e instanceof ApiError ? formatApiErrorMessage(e.body) : 'Falha ao vincular invoice');
+		} finally {
+			savingInvoice = false;
 		}
 	}
 
@@ -504,6 +535,7 @@
 								</button>
 							</Table.TableHead>
 						{/each}
+						<Table.TableHead>Invoice</Table.TableHead>
 						<Table.TableHead class="w-[100px]">Ações</Table.TableHead>
 					</Table.TableRow>
 				</Table.TableHeader>
@@ -541,6 +573,14 @@
 									>
 										{formatFiscalMes(nf.fiscal_mes)}
 									</button>
+								{/if}
+							</Table.TableCell>
+							<Table.TableCell>
+								{@const invoice = invoices.find((inv) => inv.id === nf.invoice_id)}
+								{#if invoice}
+									<a class="text-sm hover:underline" href={`/invoices?fiscal_mes=${invoice.fiscal_mes}`}>{formatFiscalMes(invoice.fiscal_mes)}</a>
+								{:else}
+									{'\u2014'}
 								{/if}
 							</Table.TableCell>
 							<Table.TableCell>
@@ -649,7 +689,9 @@
 					<span class="text-sm font-medium">Mês fiscal <span class="text-destructive-foreground">*</span></span>
 					<FiscalMonthPicker bind:value={uploadFiscalMes} {months} />
 				</div>
-
+				{#if uploadFiscalMes}
+					<InvoiceLinkSelect id="upload-invoice" bind:value={uploadInvoiceId} {invoices} fiscalMes={uploadFiscalMes} disabled={uploadSaving} />
+				{/if}
 			{/if}
 		</div>
 
@@ -759,6 +801,14 @@
 								</div>
 							<p id="detail-spread-help" class="text-xs text-muted-foreground">Recalcula os valores em BRL. O PDF original é preservado. Para 0,3%, digite 0.3.</p>
 						</form>
+						{#if detailNf.fiscal_mes}
+							<form class="space-y-2 border-t border-border pt-4" onsubmit={(event) => { event.preventDefault(); saveInvoiceLink(); }}>
+								<InvoiceLinkSelect id="detail-invoice" bind:value={detailInvoiceId} {invoices} fiscalMes={detailNf.fiscal_mes} nfId={detailNf.id} disabled={savingInvoice} />
+								<Button type="submit" disabled={savingInvoice || detailInvoiceId === detailNf.invoice_id}>
+									{savingInvoice ? 'Salvando…' : 'Salvar invoice'}
+								</Button>
+							</form>
+						{/if}
 					</Card.Content>
 					<input
 						bind:this={replacePdfInputEl}

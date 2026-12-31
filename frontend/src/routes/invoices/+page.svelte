@@ -519,6 +519,8 @@
 							<dd class="font-mono text-xs">{detailItem.invoice_number ?? '\u2014'}</dd>
 							<dt class="text-muted-foreground">Mês fiscal</dt>
 							<dd>{formatFiscalMes(detailItem.fiscal_mes)}</dd>
+							<dt class="text-muted-foreground">NF vinculada</dt>
+							<dd>{detailItem.nf_id == null ? '\u2014' : `NF #${detailItem.nf_id}`}</dd>
 							<dt class="text-muted-foreground">Criado em</dt>
 							<dd class="text-xs">{detailItem.created_at}</dd>
 						</dl>

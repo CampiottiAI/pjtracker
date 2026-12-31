@@ -297,6 +297,15 @@ def init_db() -> None:
                 created_at TEXT NOT NULL
             )
         """)
+        # Migration: the NF of a month pays the invoice sent in the previous month
+        try:
+            conn.execute("ALTER TABLE nf_entries ADD COLUMN invoice_id INTEGER REFERENCES invoices (id)")
+        except sqlite3.OperationalError:
+            pass  # column already exists
+        conn.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_nf_entries_invoice
+            ON nf_entries (invoice_id) WHERE invoice_id IS NOT NULL
+        """)
 
 
 WITHDRAW_TARGET_BRL = 50_000.0
@@ -570,6 +579,12 @@ def update_nf_fiscal_mes(nf_id: int, fiscal_mes: str | None) -> None:
             "UPDATE nf_entries SET fiscal_mes = ? WHERE id = ?",
             (fiscal_mes, nf_id),
         )
+
+
+def update_nf_invoice(nf_id: int, invoice_id: int | None) -> None:
+    """Link an NF to the invoice it pays, or unlink it with None."""
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute("UPDATE nf_entries SET invoice_id = ? WHERE id = ?", (invoice_id, nf_id))
 
 
 def update_nf_spread(
@@ -2314,24 +2329,33 @@ def save_invoice(
         raise
 
 
+# nf_id is the NF linked to the invoice, or NULL.
+_SELECT_INVOICES = """
+    SELECT invoices.*, nf_entries.id AS nf_id
+    FROM invoices LEFT JOIN nf_entries ON nf_entries.invoice_id = invoices.id
+"""
+
+
 def get_invoices(fiscal_mes: str | None = None) -> list[dict]:
     """Return invoices, optionally for one fiscal_mes. Newest first."""
     with sqlite3.connect(DB_PATH) as conn:
         conn.row_factory = sqlite3.Row
         if fiscal_mes is not None:
             cur = conn.execute(
-                "SELECT * FROM invoices WHERE fiscal_mes = ? ORDER BY id DESC",
+                f"{_SELECT_INVOICES} WHERE invoices.fiscal_mes = ? ORDER BY invoices.id DESC",
                 (fiscal_mes,),
             )
         else:
-            cur = conn.execute("SELECT * FROM invoices ORDER BY fiscal_mes DESC, id DESC")
+            cur = conn.execute(
+                f"{_SELECT_INVOICES} ORDER BY invoices.fiscal_mes DESC, invoices.id DESC"
+            )
         return [dict(r) for r in cur.fetchall()]
 
 
 def get_invoice_by_id(invoice_id: int) -> dict | None:
     with sqlite3.connect(DB_PATH) as conn:
         conn.row_factory = sqlite3.Row
-        row = conn.execute("SELECT * FROM invoices WHERE id = ?", (invoice_id,)).fetchone()
+        row = conn.execute(f"{_SELECT_INVOICES} WHERE invoices.id = ?", (invoice_id,)).fetchone()
         return dict(row) if row else None
 
 
@@ -2341,11 +2365,12 @@ def update_invoice_fiscal_mes(invoice_id: int, fiscal_mes: str) -> None:
 
 
 def delete_invoice(invoice_id: int) -> bool:
-    """Delete an invoice row and its PDF. Returns False if not found."""
+    """Delete an invoice row and its PDF, and unlink its NF. Returns False if not found."""
     row = get_invoice_by_id(invoice_id)
     if not row:
         return False
     Path(row["pdf_path"]).unlink(missing_ok=True)
     with sqlite3.connect(DB_PATH) as conn:
+        conn.execute("UPDATE nf_entries SET invoice_id = NULL WHERE invoice_id = ?", (invoice_id,))
         conn.execute("DELETE FROM invoices WHERE id = ?", (invoice_id,))
     return True
