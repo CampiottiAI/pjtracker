@@ -32,7 +32,7 @@ uv run uvicorn pjtracker.api.main:app --reload
 
 ### Maritaca extraction
 
-Document extraction and car maintenance analysis use **S5** with native thinking
+Document extraction and car maintenance analysis use **S5.1** with native thinking
 (`xhigh`, the model's default) and **standard** processing. Structured JSON extraction
 and the parse-preview → confirm → save flow stay the same.
 
@@ -40,7 +40,7 @@ Configure the API key with `MARITACA_API_KEY` or `.token`. Optional overrides:
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `MARITACA_MODEL` | `s5` | Model used for extraction and maintenance analysis |
+| `MARITACA_MODEL` | `s5.1` | Model used for extraction and maintenance analysis |
 | `MARITACA_SERVICE_TIER` | `default` | Standard processing; set to `flex` for cheaper but slower (queued) processing |
 | `MARITACA_TIMEOUT_SECONDS` | `600` | Timeout per API attempt, including Flex queue time |
 | `MARITACA_BASE_URL` | `https://chat.maritaca.ai/api` | API endpoint |

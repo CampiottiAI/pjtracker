@@ -16,8 +16,8 @@ from openai import OpenAI
 from pydantic import BaseModel, Field
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-# S5 reasons natively (xhigh by default); no extra thinking flag is needed.
-DEFAULT_MODEL = os.getenv("MARITACA_MODEL", "s5")
+# S5.1 reasons natively (xhigh by default); no extra thinking flag is needed.
+DEFAULT_MODEL = os.getenv("MARITACA_MODEL", "s5.1")
 DEFAULT_SERVICE_TIER = os.getenv("MARITACA_SERVICE_TIER", "default")
 DEFAULT_BASE_URL = os.getenv("MARITACA_BASE_URL", "https://chat.maritaca.ai/api")
 TOKEN_PATH = PROJECT_ROOT / ".token"

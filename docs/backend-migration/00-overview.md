@@ -30,7 +30,7 @@ Defined in [`src/pjtracker/app.py`](../../src/pjtracker/app.py):
 Shared client and models live in [`src/pjtracker/llm_extraction.py`](../../src/pjtracker/llm_extraction.py):
 
 - **Base URL**: `MARITACA_BASE_URL` (default `https://chat.maritaca.ai/api`).
-- **Model**: `MARITACA_MODEL` (default `sabiazinho-4`).
+- **Model**: `MARITACA_MODEL` (default `s5.1`).
 - **API key**: `MARITACA_API_KEY` environment variable, else first line of project-root `.token` (`TOKEN_PATH` in `llm_extraction`).
 - Client: OpenAI-compatible `OpenAI(..., base_url=DEFAULT_BASE_URL)` via `_get_client()`.
 

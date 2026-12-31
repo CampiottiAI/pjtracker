@@ -99,7 +99,7 @@ Setup: `uv sync` for the backend, and `cd frontend && npm install` for the front
 | Name | Type | Required | Description |
 |------|------|----------|-------------|
 | `MARITACA_API_KEY` or `.token` | string | yes (for parsing) | LLM key. The env var wins over the file. |
-| `MARITACA_MODEL` / `MARITACA_SERVICE_TIER` / `MARITACA_BASE_URL` / `MARITACA_TIMEOUT_SECONDS` | string | no | Defaults: `s5`, `default`, `https://chat.maritaca.ai/api`, 600. |
+| `MARITACA_MODEL` / `MARITACA_SERVICE_TIER` / `MARITACA_BASE_URL` / `MARITACA_TIMEOUT_SECONDS` | string | no | Defaults: `s5.1`, `default`, `https://chat.maritaca.ai/api`, 600. |
 | `PJTRACKER_OCR` | `0`/`false`/`off` | no | Disables EasyOCR, so parsing is LLM-only ([ocr.py:25](src/pjtracker/parsers/ocr.py)). |
 | `PJTRACKER_DB_PATH` | path | no | Relocates the DB, `pdfs/` and `images/`. **Only honoured by the `pjtracker-check` CLI and the backup scripts, not by the API** (see Limits). |
 | `PJTRACKER_SMTP_USER`, `_SMTP_PASSWORD`, `_ALERT_TO` | string | for email | Alert email. Optional: `_ALERT_FROM`, `_SMTP_HOST` (smtp.gmail.com), `_SMTP_PORT` (587). |

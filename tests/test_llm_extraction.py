@@ -41,7 +41,7 @@ def mock_maritaca(monkeypatch):
         return replies.pop(0)
 
     monkeypatch.setenv("MARITACA_TIMEOUT_SECONDS", "720")
-    monkeypatch.setattr(llm, "DEFAULT_MODEL", "s5")
+    monkeypatch.setattr(llm, "DEFAULT_MODEL", "s5.1")
     monkeypatch.setattr(llm, "DEFAULT_SERVICE_TIER", "flex")
     monkeypatch.setattr(llm, "_read_api_key", lambda: "fake-test-key")
     real_openai = OpenAI
@@ -58,7 +58,7 @@ def mock_maritaca(monkeypatch):
             llm._get_client.cache_clear()
 
 
-def test_s5_flex_preserves_file_schema_and_parses_final_answer(mock_maritaca):
+def test_s5_1_flex_preserves_file_schema_and_parses_final_answer(mock_maritaca):
     requests, replies = mock_maritaca
     replies.append(httpx.Response(200, json=response_json({"valor": 123.45})))
 
@@ -68,7 +68,7 @@ def test_s5_flex_preserves_file_schema_and_parses_final_answer(mock_maritaca):
     assert isinstance(result.data, llm.BoletoPdfExtraido)
     assert result.data.valor == 123.45
     payload = json.loads(requests[0].content)
-    assert payload["model"] == "s5"
+    assert payload["model"] == "s5.1"
     assert payload["service_tier"] == "flex"
     assert payload["text"]["format"]["type"] == "json_schema"
     assert payload["text"]["format"]["name"] == "BoletoPdfExtraido"
